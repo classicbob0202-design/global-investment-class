@@ -1,0 +1,105 @@
+/* class-webapp kit 기본 스타일. 아래 변수만 바꿔도 색과 글꼴이 바뀝니다. */
+:root {
+  --kit-bg: #f7f7f4; --kit-surface: #ffffff; --kit-ink: #1c2321; --kit-muted: #5c6661; --kit-line: #d9ddd8;
+  --kit-brand: #2f5d8a; --kit-on-brand: #ffffff; --kit-tint: #e6eef6; --kit-accent: #e0a63a; --kit-danger: #b3261e; --kit-ok: #1e6b45;
+  --kit-radius: 10px; --kit-font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--kit-bg); color: var(--kit-ink); font: 16px/1.7 var(--kit-font); word-break: keep-all; }
+a { color: var(--kit-brand); }
+.kit-wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.kit-header { background: var(--kit-surface); border-bottom: 1px solid var(--kit-line); }
+.kit-header .kit-wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; flex-wrap: wrap; }
+.kit-logo { font-weight: 700; font-size: 18px; color: var(--kit-ink); text-decoration: none; }
+.kit-nav { display: flex; gap: 16px; flex-wrap: wrap; }
+.kit-nav a { color: var(--kit-muted); text-decoration: none; font-size: 15px; }
+.kit-nav a:hover { color: var(--kit-brand); }
+.kit-hero { padding: 56px 0 32px; }
+.kit-hero h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.3; margin: 0 0 12px; }
+.kit-hero p { color: var(--kit-muted); margin: 0; max-width: 640px; }
+.kit-section { padding: 40px 0; }
+.kit-section h2 { font-size: 24px; margin: 0 0 8px; }
+.kit-section > .kit-wrap > p { color: var(--kit-muted); margin: 0 0 24px; }
+.kit-panel { background: var(--kit-surface); border: 1px solid var(--kit-line); border-radius: var(--kit-radius); padding: 24px; }
+.kit-footer { border-top: 1px solid var(--kit-line); padding: 32px 0; color: var(--kit-muted); font-size: 14px; }
+
+/* 폼 */
+.kit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.kit-grid .kit-full { grid-column: 1 / -1; }
+@media (max-width: 640px) { .kit-grid { grid-template-columns: 1fr; } }
+.kit-field label, .kit-label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.kit-req { color: var(--kit-danger); }
+.kit-field input:not([type=checkbox]):not([type=radio]), .kit-field select, .kit-field textarea {
+  width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--kit-line); border-radius: 8px; background: var(--kit-surface);
+  font: inherit; color: var(--kit-ink); }
+.kit-field textarea { min-height: 140px; resize: vertical; }
+.kit-field input:focus, .kit-field select:focus, .kit-field textarea:focus { outline: 2px solid var(--kit-brand); outline-offset: 0; border-color: var(--kit-brand); }
+.kit-field.is-error input, .kit-field.is-error select, .kit-field.is-error textarea { border-color: var(--kit-danger); }
+.kit-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.kit-check input { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--kit-brand); }
+.kit-options { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.kit-hint { color: var(--kit-muted); font-size: 13px; margin: 4px 0 0; }
+.kit-error { color: var(--kit-danger); font-size: 13px; margin: 4px 0 0; font-weight: 500; }
+.kit-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 8px;
+  background: var(--kit-brand); color: var(--kit-on-brand); font: 600 16px var(--kit-font); cursor: pointer; }
+.kit-btn:hover { filter: brightness(1.08); }
+.kit-btn:disabled { opacity: .55; cursor: default; }
+.kit-btn:focus-visible, .kit-bot-toggle:focus-visible, .kit-bot-send:focus-visible, .kit-bot-chip:focus-visible, .kit-bot-close:focus-visible { outline: 3px solid var(--kit-accent); outline-offset: 2px; }
+.kit-actions { margin-top: 20px; }
+.kit-status { margin: 12px 0 0; font-size: 14px; }
+.kit-status.is-ok { background: var(--kit-tint); padding: 12px 16px; border-radius: 8px; color: var(--kit-ok); font-weight: 600; }
+.kit-status.is-err { color: var(--kit-danger); font-weight: 600; }
+.kit-muted { color: var(--kit-muted); }
+.kit-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* 카드 목록 */
+[data-kit-catalog] { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.kit-card { background: var(--kit-surface); border: 1px solid var(--kit-line); border-radius: var(--kit-radius); padding: 20px; }
+.kit-card-title { margin: 0 0 8px; font-size: 18px; }
+.kit-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; font-size: 13px; color: var(--kit-muted); }
+.kit-meta div { display: flex; gap: 4px; }
+.kit-meta dt { font-weight: 600; }
+.kit-meta dd { margin: 0; }
+.kit-card-body { margin: 0; font-size: 15px; }
+.kit-details { margin-top: 12px; font-size: 14px; }
+.kit-details summary { cursor: pointer; color: var(--kit-brand); font-weight: 600; }
+.kit-details h4 { margin: 12px 0 4px; font-size: 14px; }
+.kit-pre { white-space: pre-wrap; margin: 0; }
+
+/* 점수표 */
+.kit-table-wrap { overflow-x: auto; margin-top: 16px; }
+.kit-table { width: 100%; border-collapse: collapse; background: var(--kit-surface); font-size: 15px; font-variant-numeric: tabular-nums; }
+.kit-table caption { text-align: left; color: var(--kit-muted); font-size: 13px; padding-bottom: 8px; }
+.kit-table th, .kit-table td { border-bottom: 1px solid var(--kit-line); padding: 10px 12px; text-align: right; white-space: nowrap; }
+.kit-table th[scope=row], .kit-table thead th:first-child { text-align: left; }
+.kit-table thead th { background: var(--kit-tint); font-size: 13px; }
+.kit-table .kit-total { font-weight: 700; color: var(--kit-brand); }
+.kit-notes { color: var(--kit-muted); font-size: 14px; }
+
+/* 상담봇 */
+.kit-bot-toggle { position: fixed; right: 24px; bottom: 24px; z-index: 50; height: 52px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: var(--kit-brand); color: var(--kit-on-brand); font: 600 15px var(--kit-font); cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+.kit-bot-panel { position: fixed; right: 24px; bottom: 92px; z-index: 50; width: 380px; max-width: calc(100vw - 32px); height: 560px; max-height: calc(100vh - 120px);
+  display: flex; flex-direction: column; margin: 0; padding: 0; background: var(--kit-surface); border: 1px solid var(--kit-line); border-radius: var(--kit-radius);
+  box-shadow: 0 16px 40px rgba(0,0,0,.18); overflow: hidden; }
+.kit-bot-panel[hidden] { display: none; }
+.kit-bot-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: var(--kit-brand); color: var(--kit-on-brand); }
+.kit-bot-head strong { display: block; font-size: 15px; }
+.kit-bot-head span { font-size: 12px; opacity: .85; }
+.kit-bot-close { width: 36px; height: 36px; border: 0; background: transparent; color: inherit; font-size: 22px; cursor: pointer; }
+.kit-bot-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--kit-bg); }
+.kit-bot-msg { max-width: 86%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.kit-bot-msg.bot { align-self: flex-start; background: var(--kit-surface); border: 1px solid var(--kit-line); }
+.kit-bot-msg.me { align-self: flex-end; background: var(--kit-brand); color: var(--kit-on-brand); }
+.kit-bot-msg.err { color: var(--kit-danger); border-color: var(--kit-danger); }
+.kit-bot-msg.typing { color: var(--kit-muted); }
+.kit-bot-cta { align-self: flex-start; font-size: 13px; font-weight: 600; }
+.kit-bot-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kit-bot-chip { border: 1px solid var(--kit-line); background: var(--kit-surface); border-radius: 999px; padding: 6px 12px; font: 500 13px var(--kit-font); cursor: pointer; color: var(--kit-ink); }
+.kit-bot-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--kit-line); }
+.kit-bot-input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--kit-line); border-radius: 8px; font: 15px var(--kit-font); }
+.kit-bot-send { height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--kit-brand); color: var(--kit-on-brand); font: 600 14px var(--kit-font); cursor: pointer; }
+.kit-bot-send:disabled { opacity: .5; }
+.kit-bot-note { margin: 0; padding: 0 12px 10px; font-size: 11px; color: var(--kit-muted); }
+@media (max-width: 480px) { .kit-bot-panel { right: 16px; bottom: 84px; height: calc(100vh - 110px); } .kit-bot-toggle { right: 16px; bottom: 16px; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

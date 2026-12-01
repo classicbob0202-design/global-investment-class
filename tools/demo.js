@@ -1,0 +1,90 @@
+// 데모 모드: Supabase 없이 가상 데이터로 강의실을 써 봅니다.   실행: npm run demo
+// 실제 setup/*.sql 과 api/*.js 를 그대로 쓰고, DB 와 파일 저장소만 이 컴퓨터의 메모리로 대신합니다.
+// 끄면(Ctrl+C) 모든 데이터가 사라집니다. 실제 학생 정보는 넣지 마세요.
+
+const http = require('http');
+const { openDb } = require('../tests/helpers/db.js');
+
+const PORT = 5601;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const MAX_BYTES = 20 * 1024 * 1024;
+
+// 데모에만 넣는 마감된 퀴즈: 첫 번째 가상 학생은 1문제를 틀린 상태로 제출했고, 두 번째 학생은 내지 않았습니다.
+const CLOSED_QUIZ = `
+do $$
+declare
+  v_quiz_id bigint;
+  v_submission_id bigint;
+begin
+  insert into public.quizzes (title, opens_at, closes_at)
+  values ('[데모] 마감된 퀴즈', now() - interval '2 days', now() - interval '1 day')
+  returning id into v_quiz_id;
+
+  insert into public.quiz_questions (quiz_id, position, prompt, choice_1, choice_2, choice_3, correct_choice) values
+    (v_quiz_id, 1, '한 나라 통화와 다른 나라 통화의 교환 비율을 무엇이라고 합니까?', '금리', '환율', '물가', 2),
+    (v_quiz_id, 2, '선물환 거래의 주된 목적으로 알맞은 것은 무엇입니까?', '환위험 관리', '세금 납부', '주식 발행', 1);
+  update public.quizzes set published = true where id = v_quiz_id;
+
+  -- 제출이 시작되면 문제를 추가할 수 없으므로 제출 기록은 마지막에 넣습니다.
+  insert into public.quiz_submissions (quiz_id, student_no, submitted_at)
+  values (v_quiz_id, '20990001', now() - interval '30 hours')
+  returning id into v_submission_id;
+  insert into public.quiz_answers (submission_id, question_id, choice)
+  select v_submission_id, q.id, 2 from public.quiz_questions q where q.quiz_id = v_quiz_id;
+end;
+$$;
+`;
+
+async function startFakeSupabase() {
+  const { pg, setup } = await openDb();
+  await pg.exec(setup('sample-data.sql'));
+  await pg.exec(CLOSED_QUIZ);
+
+  async function handle(req, body) {
+    const url = new URL(req.url, ORIGIN);
+    const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
+    if (rpc && req.method === 'POST') {
+      const entries = Object.entries(JSON.parse(body.toString()));
+      const args = entries.map(([k], i) => `${k.replace(/[^a-z_]/g, '')} => $${i + 1}`).join(', ');
+      const values = entries.map(([, v]) => (v && typeof v === 'object' ? JSON.stringify(v) : v));
+      return [200, (await pg.query(`select public.${rpc[1]}(${args}) as r`, values)).rows[0].r];
+    }
+    const sign = url.pathname.match(/^\/storage\/v1(\/object\/upload\/sign\/ppt\/(.+))$/);
+    if (sign && req.method === 'POST') return [200, { url: `${sign[1]}?token=demo` }];
+    if (sign && req.method === 'PUT') {
+      if (!body.length || body.length > MAX_BYTES) return [413, { error: 'size' }];
+      const { rows } = await pg.query(`insert into storage.objects (bucket_id, name, metadata)
+        values ('ppt', $1, jsonb_build_object('size', $2::bigint)) on conflict do nothing returning id`, [sign[2], body.length]);
+      return rows.length ? [200, { Key: sign[2] }] : [409, { error: 'Duplicate' }];
+    }
+    if (url.pathname === '/storage/v1/object/ppt' && req.method === 'DELETE') {
+      await pg.query("delete from storage.objects where bucket_id = 'ppt' and name = any($1::text[])", [JSON.parse(body.toString()).prefixes]);
+      return [200, []];
+    }
+    return [404, {}];
+  }
+
+  const server = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'PUT');
+    res.setHeader('Access-Control-Allow-Headers', 'content-type');
+    if (req.method === 'OPTIONS') return res.end();
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      handle(req, Buffer.concat(chunks))
+        .catch((err) => { console.error('[demo]', err.message); return [500, {}]; })
+        .then(([code, out]) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(out)); });
+    });
+  });
+  await new Promise((resolve, reject) => server.once('error', reject).listen(PORT, '127.0.0.1', resolve));
+}
+
+module.exports = { CLOSED_QUIZ };
+
+if (require.main === module) startFakeSupabase().then(() => {
+  // .env 의 실제 값이 있어도 쓰지 않도록 덮어씁니다.
+  Object.assign(process.env, { DATA_BACKEND: 'supabase', SUPABASE_URL: ORIGIN, SUPABASE_SECRET_KEY: 'demo-only' });
+  require('./dev-server.js');
+  console.log('데모 로그인은 setup/sample-data.sql 의 가상 학생을 사용하세요.');
+}).catch((err) => { console.error('데모를 시작하지 못했습니다:', err.message); process.exit(1); });

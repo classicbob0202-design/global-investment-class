@@ -1,0 +1,17 @@
+# 배포할 필요 없는 파일 (설정·예시 데이터·도구)
+setup
+tools
+README.md
+.env*
+docs
+tests
+node_modules
+package.json
+package-lock.json
+*.xls
+*.xlsx
+*.csv
+*.hwp
+*.hwpx
+*codes*.txt
+.omc

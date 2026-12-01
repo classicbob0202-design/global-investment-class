@@ -1,0 +1,15 @@
+.env
+.env.local
+.env.*.local
+.vercel
+node_modules
+# 학생 정보와 원본 자료는 절대 올리지 않음
+.env*
+!.env.example
+*.xls
+*.xlsx
+*.csv
+*.hwp
+*.hwpx
+*codes*.txt
+.omc

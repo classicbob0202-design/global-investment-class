@@ -1,0 +1,148 @@
+// 서버 함수 테스트: Supabase 대신 가짜 fetch 를 사용합니다.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const SECRET = 'sb_secret_test_only';
+const ENV = { DATA_BACKEND: 'supabase', SUPABASE_URL: 'https://demo.supabase.co', SUPABASE_SECRET_KEY: SECRET };
+Object.assign(process.env, ENV);
+console.error = () => {};
+
+const scores = require('../api/scores.js');
+const quiz = require('../api/quiz.js');
+const ppt = require('../api/ppt.js');
+const { credentials } = require('../api/_lib/student.js');
+
+const ME = { studentNo: '20990001', code: 'K7P2QX9M' };
+const ID = '11111111-2222-4333-8444-555555555555';
+const OLD = { id: '99999999-2222-4333-8444-555555555555', path: '20990001/old.pptx' };
+
+// routes: { 'rpc/이름': 값 | 함수 } / 값이 Error 면 네트워크 오류, { status } 면 HTTP 오류
+function fake(routes) {
+  const calls = [];
+  global.fetch = async (url, opt = {}) => {
+    const key = String(url).replace(/^https:\/\/demo\.supabase\.co\/(rest|storage)\/v1\//, '');
+    const call = { key, method: opt.method, headers: opt.headers || {}, body: opt.body ? JSON.parse(opt.body) : undefined };
+    calls.push(call);
+    const name = Object.keys(routes).find((k) => key === k || (k.endsWith('*') && key.startsWith(k.slice(0, -1))));
+    if (!name) throw new Error(`예상하지 못한 요청: ${key}`);
+    const out = typeof routes[name] === 'function' ? routes[name](call) : routes[name];
+    if (out instanceof Error) throw out;
+    const status = out && out.httpStatus ? out.httpStatus : 200;
+    return { ok: status < 400, status, json: async () => out, text: async () => JSON.stringify(out) };
+  };
+  return calls;
+}
+
+async function call(handler, body, method = 'POST') {
+  const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.statusCode = c; return this; }, json(o) { this.body = o; return this; } };
+  const started = Date.now();
+  await handler({ method, body, query: {} }, res);
+  res.ms = Date.now() - started;
+  assert.ok(!JSON.stringify(res.body).includes(SECRET));
+  return res;
+}
+
+test('확인코드의 소문자, 공백, 하이픈을 정리한다', () => {
+  assert.deepEqual(credentials({ studentNo: ' 20990001 ', code: ' k7p2-qx9m ' }), ME);
+  assert.deepEqual(credentials({ studentNo: '20990001', code: 'K7P2 QX9M' }), ME);
+  for (const bad of [{}, { studentNo: 20990001, code: ME.code }, { ...ME, code: 'SHORT' }, { ...ME, code: 'K7P2QX9MM' }, { ...ME, code: 'K7P2QX90' }, { ...ME, studentNo: "1' or 1=1" }]) {
+    assert.equal(credentials(bad), null, JSON.stringify(bad));
+  }
+});
+
+test('잘못된 요청은 DB 를 부르지 않는다', async () => {
+  const calls = fake({});
+  for (const h of [scores, quiz, ppt]) {
+    const get = await call(h, undefined, 'GET');
+    assert.equal(get.statusCode, 405); assert.equal(get.headers['Cache-Control'], 'no-store');
+    assert.equal((await call(h, null)).statusCode, 400);
+    assert.equal((await call(h, '{깨진 json')).statusCode, 400);
+    assert.equal((await call(h, { studentNo: 'x', code: 'y', action: 'list' })).statusCode, 400);
+  }
+  for (const h of [quiz, ppt]) for (const action of [undefined, 'nope', 'constructor', '__proto__']) {
+    assert.equal((await call(h, { ...ME, action })).statusCode, 400);
+  }
+  assert.equal((await call(quiz, { ...ME, action: 'submit', quizId: '1; drop', answers: [] })).statusCode, 400);
+  assert.equal((await call(quiz, { ...ME, action: 'submit', quizId: 1, answers: 'x' })).statusCode, 400);
+  assert.equal((await call(quiz, { ...ME, action: 'submit', quizId: 1, answers: Array(201).fill({}) })).statusCode, 400);
+  assert.equal((await call(ppt, { ...ME, action: 'complete', id: 'nope' })).statusCode, 400);
+  for (const f of [{ fileName: 'a.exe', size: 10 }, { fileName: 'a.pptx', size: 20971521 }, { fileName: 'a.pptx', size: 0 }, { fileName: 'a.pptx', size: 1.5 }, { fileName: 5, size: 10 }]) {
+    assert.equal((await call(ppt, { ...ME, action: 'prepare', ...f })).statusCode, 400, JSON.stringify(f));
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('환경변수가 없으면 503', async () => {
+  const calls = fake({});
+  delete process.env.SUPABASE_SECRET_KEY;
+  try { assert.equal((await call(scores, ME)).statusCode, 503); } finally { Object.assign(process.env, ENV); }
+  assert.equal(calls.length, 0);
+});
+
+test('본인 확인 실패: 학번이 달라도 응답이 같고 0.6초 기다린다', async () => {
+  fake({ 'rpc/*': { ok: false, reason: 'auth' } });
+  const a = await call(scores, ME);
+  const b = await call(scores, { ...ME, studentNo: '20999999' });
+  assert.equal(a.statusCode, 401); assert.deepEqual(a.body, b.body); assert.ok(a.ms >= 590 && b.ms >= 590);
+  assert.equal((await call(quiz, { ...ME, action: 'list' })).statusCode, 401);
+});
+
+test('DB 오류 내용은 학생에게 보이지 않는다', async () => {
+  fake({ 'rpc/*': { httpStatus: 500, message: 'relation students secret detail' } });
+  let r = await call(scores, ME);
+  assert.equal(r.statusCode, 502); assert.ok(!/relation|detail/.test(JSON.stringify(r.body)));
+  fake({ 'rpc/*': new Error('network secret detail') });
+  r = await call(ppt, { ...ME, action: 'list' });
+  assert.equal(r.statusCode, 502); assert.ok(!/detail/.test(JSON.stringify(r.body)));
+});
+
+test('점수와 퀴즈: 정리된 값을 DB 함수에 보내고 결과를 그대로 돌려준다', async () => {
+  let calls = fake({ 'rpc/get_my_scores': { ok: true, total: 80.5 } });
+  assert.deepEqual((await call(scores, { ...ME, code: 'k7p2-qx9m' })).body, { ok: true, total: 80.5 });
+  assert.deepEqual(calls[0].body, { p_student_no: ME.studentNo, p_code: ME.code });
+  calls = fake({ 'rpc/submit_quiz': { ok: true, score: 100 } });
+  await call(quiz, { ...ME, action: 'submit', quizId: 7, answers: [{ questionId: 1, choice: 2, extra: 'x' }] });
+  assert.deepEqual(calls[0].body, { p_student_no: ME.studentNo, p_code: ME.code, p_quiz_id: 7, p_answers: [{ questionId: 1, choice: 2 }] });
+  fake({ 'rpc/submit_quiz': { ok: false, reason: 'already_submitted' } });
+  const dup = await call(quiz, { ...ME, action: 'submit', quizId: 7, answers: [] });
+  assert.equal(dup.statusCode, 409); assert.equal(dup.body.reason, 'already_submitted'); assert.match(dup.body.message, /이미 제출/);
+});
+
+test('PPT 준비: 한글 이름과 .PPTX, 덮어쓰기 없는 업로드 주소', async () => {
+  const calls = fake({
+    'rpc/prepare_ppt': { ok: true, id: ID, path: `20990001/${ID}.pptx`, cleanup: [] },
+    'object/upload/sign/ppt/*': { url: `/object/upload/sign/ppt/20990001/${ID}.pptx?token=abc` },
+  });
+  const r = await call(ppt, { ...ME, action: 'prepare', fileName: '환율 발표.PPTX', size: 1234 });
+  assert.deepEqual(r.body, {
+    ok: true, id: ID,
+    uploadUrl: `https://demo.supabase.co/storage/v1/object/upload/sign/ppt/20990001/${ID}.pptx?token=abc`,
+    contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  });
+  assert.equal(calls[0].body.p_original_name, '환율 발표.PPTX'); assert.equal(calls[0].body.p_ext, 'pptx');
+  assert.equal(calls[1].method, 'POST');
+  assert.ok(!Object.keys(calls[1].headers).some((k) => k.toLowerCase() === 'x-upsert'));
+});
+
+test('PPT 준비: 한도에 걸리면 업로드 주소를 만들지 않는다', async () => {
+  for (const [reason, status] of [['not_open', 409], ['attempts', 409], ['storage_full', 507]]) {
+    const calls = fake({ 'rpc/prepare_ppt': { ok: false, reason } });
+    const r = await call(ppt, { ...ME, action: 'prepare', fileName: 'a.ppt', size: 1 });
+    assert.equal(r.statusCode, status); assert.equal(r.body.ok, false); assert.ok(r.body.message); assert.equal(calls.length, 1);
+  }
+});
+
+test('PPT 완료: 이전 파일을 지우고 기록하며, 삭제에 실패해도 제출은 성공한다', async () => {
+  let calls = fake({ 'rpc/complete_ppt': { ok: true, cleanup: [OLD] }, 'object/ppt': [], 'rpc/mark_ppt_deleted': { ok: true } });
+  let r = await call(ppt, { ...ME, action: 'complete', id: ID });
+  assert.deepEqual(r.body, { ok: true }); // 내부 경로는 학생에게 보내지 않음
+  assert.equal(calls[1].method, 'DELETE'); assert.deepEqual(calls[1].body, { prefixes: [OLD.path] });
+  assert.deepEqual(calls[2].body, { p_id: OLD.id });
+  calls = fake({ 'rpc/complete_ppt': { ok: true, cleanup: [OLD] }, 'object/ppt': { httpStatus: 500 } });
+  r = await call(ppt, { ...ME, action: 'complete', id: ID });
+  assert.equal(r.statusCode, 200); assert.deepEqual(r.body, { ok: true });
+  assert.ok(!calls.some((c) => c.key === 'rpc/mark_ppt_deleted'));
+  fake({ 'rpc/complete_ppt': { ok: false, reason: 'file_missing' } });
+  r = await call(ppt, { ...ME, action: 'complete', id: ID });
+  assert.equal(r.statusCode, 409); assert.equal(r.body.reason, 'file_missing');
+});

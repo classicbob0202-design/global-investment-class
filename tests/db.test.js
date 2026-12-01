@@ -1,0 +1,373 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { openDb } = require('./helpers/db.js');
+
+const A = ['20990001', 'AAAA2222'];
+const B = ['20990002', 'BBBB3333'];
+const MB = 1024 * 1024;
+
+async function fresh() {
+  const db = await openDb();
+  assert.deepEqual(await db.rpc('add_student', A[0], '가상학생A', A[1]), { ok: true, status: 'created' });
+  await db.rpc('add_student', B[0], '가상학생B', B[1]);
+  // 퀴즈 1개와 문제 2개(4점, 1점)를 만든다. state: open | closed | upcoming
+  db.quiz = async (state = 'open', publish = true) => {
+    const span = {
+      open: ["- interval '1 hour'", "+ interval '1 hour'"],
+      closed: ["- interval '2 hours'", "- interval '1 hour'"],
+      upcoming: ["+ interval '1 hour'", "+ interval '2 hours'"],
+    }[state];
+    const made = await db.pg.query(`insert into quizzes (title, opens_at, closes_at) values ('퀴즈', now() ${span[0]}, now() ${span[1]}) returning id`);
+    const id = Number(made.rows[0].id);
+    const added = await db.pg.query(`insert into quiz_questions (quiz_id, position, prompt, choice_1, choice_2, choice_3, correct_choice, points)
+      values ($1, 1, '문제1', '가', '나', '다', 2, 4), ($1, 2, '문제2', '가', '나', null, 1, 1) returning id`, [id]);
+    if (publish) await db.pg.query('update quizzes set published = true where id = $1', [id]);
+    return { id, qs: added.rows.map((r) => Number(r.id)) };
+  };
+  db.closeQuiz = (id) => db.pg.query("update quizzes set opens_at = now() - interval '2 hours', closes_at = now() - interval '1 second' where id = $1", [id]);
+  db.marks = (v) => db.pg.query('update scores set attendance=$2, ppt=$3, midterm=$4, final_exam=$5 where student_no=$1', [A[0], ...v]);
+  db.pptOpen = () => db.pg.query("update course_settings set ppt_opens_at = now() - interval '1 day', ppt_due_at = now() + interval '1 day'");
+  db.put = (path, size = 1000) => db.pg.query("insert into storage.objects (bucket_id, name, metadata) values ('ppt', $1, jsonb_build_object('size', $2::bigint))", [path, size]);
+  db.prep = (who = A, name = '발표.pptx', ext = 'pptx', size = 1000) => db.rpc('prepare_ppt', ...who, name, ext, size);
+  return db;
+}
+const score = (r, key) => r.items.find((i) => i.key === key).score;
+
+test('총점: 설계서 검산 예시, 빈칸과 0점', async () => {
+  const db = await fresh();
+  const q = await db.quiz('open');
+  assert.deepEqual(await db.rpc('submit_quiz', ...A, q.id, [{ questionId: q.qs[0], choice: 2 }, { questionId: q.qs[1], choice: 2 }]), { ok: true, score: 80 });
+  await db.closeQuiz(q.id);
+  await db.marks([100, 90, 70, 85]);
+  let r = await db.rpc('get_my_scores', ...A);
+  assert.equal(r.total, 80.5); assert.equal(r.coveredWeight, 100); assert.equal(r.provisional, false);
+  assert.deepEqual(r.items.map((i) => [i.key, i.weight]), [['attendance', 10], ['quiz', 5], ['ppt', 5], ['midterm', 40], ['final', 40]]);
+  await db.marks([100, 90, 70, null]);
+  r = await db.rpc('get_my_scores', ...A);
+  assert.equal(r.total, 46.5); assert.equal(r.coveredWeight, 60); assert.equal(r.provisional, true); assert.equal(score(r, 'final'), null);
+  await db.marks([100, 90, 70, 0]);
+  r = await db.rpc('get_my_scores', ...A);
+  assert.equal(r.total, 46.5); assert.equal(r.coveredWeight, 100); assert.equal(r.provisional, false); assert.equal(score(r, 'final'), 0);
+});
+
+test('점수 행과 퀴즈가 없어도 조회된다', async () => {
+  const db = await fresh();
+  await db.pg.query('delete from scores where student_no = $1', [A[0]]);
+  const r = await db.rpc('get_my_scores', ...A);
+  assert.equal(r.ok, true); assert.ok(r.items.every((i) => i.score === null));
+  assert.equal(r.total, 0); assert.equal(r.coveredWeight, 0); assert.equal(r.provisional, true); assert.deepEqual(r.quizzes, []);
+});
+
+test('퀴즈 평균: 마감된 미제출은 0점, 열린 퀴즈와 비공개 퀴즈는 제외, 정답 수정 반영', async () => {
+  const db = await fresh();
+  const q1 = await db.quiz('open');
+  await db.rpc('submit_quiz', ...A, q1.id, [{ questionId: q1.qs[0], choice: 2 }, { questionId: q1.qs[1], choice: 2 }]);
+  await db.marks([100, 90, 70, 85]);
+  let r = await db.rpc('get_my_scores', ...A);
+  assert.equal(score(r, 'quiz'), null); assert.equal(r.quizzes[0].score, 80); assert.equal(r.provisional, true);
+  await db.closeQuiz(q1.id);
+  await db.quiz('closed');
+  r = await db.rpc('get_my_scores', ...A);
+  assert.equal(score(r, 'quiz'), 40); assert.equal(r.provisional, false);
+  await db.quiz('open');
+  r = await db.rpc('get_my_scores', ...A);
+  assert.equal(score(r, 'quiz'), 40); assert.equal(r.provisional, true);
+  await db.quiz('closed', false);
+  assert.equal(score(await db.rpc('get_my_scores', ...A), 'quiz'), 40);
+  await db.pg.query('update quiz_questions set correct_choice = 2 where id = $1', [q1.qs[1]]);
+  assert.equal(score(await db.rpc('get_my_scores', ...A), 'quiz'), 50);
+});
+
+test('총점은 마지막에만 반올림한다', async () => {
+  // 퀴즈 33.33…×5% + 출석 99.6×10% = 11.6267 → 11.6 (항목마다 먼저 반올림하면 11.7)
+  const db = await fresh();
+  const q = await db.quiz('open', false);
+  await db.pg.query('update quiz_questions set points = case position when 1 then 2 else 1 end where quiz_id = $1', [q.id]);
+  await db.pg.query('update quizzes set published = true where id = $1', [q.id]);
+  await db.rpc('submit_quiz', ...A, q.id, [{ questionId: q.qs[0], choice: 1 }, { questionId: q.qs[1], choice: 1 }]);
+  await db.closeQuiz(q.id);
+  await db.marks([99.6, null, null, null]);
+  const r = await db.rpc('get_my_scores', ...A);
+  assert.equal(score(r, 'quiz'), 33.3); assert.equal(r.total, 11.6);
+});
+
+test('본인 확인: 없는 학번과 틀린 코드가 같고, 다른 학생의 코드는 모두 거부', async () => {
+  const db = await fresh();
+  const q = await db.quiz('open');
+  await db.pptOpen();
+  const mine = await db.prep(B);
+  const fail = { ok: false, reason: 'auth' };
+  assert.deepEqual(await db.rpc('get_my_scores', '20999999', A[1]), fail);
+  assert.deepEqual(await db.rpc('get_my_scores', A[0], 'ZZZZ9999'), fail);
+  assert.deepEqual(await db.rpc('get_my_scores', null, null), fail);
+  const mixed = [B[0], A[1]];
+  assert.deepEqual(await db.rpc('get_my_scores', ...mixed), fail);
+  assert.deepEqual(await db.rpc('get_my_quizzes', ...mixed), fail);
+  assert.deepEqual(await db.rpc('submit_quiz', ...mixed, q.id, []), fail);
+  assert.deepEqual(await db.rpc('get_my_ppt', ...mixed), fail);
+  assert.deepEqual(await db.prep(mixed), fail);
+  assert.deepEqual(await db.rpc('complete_ppt', ...mixed, mine.id), fail);
+  const { rows } = await db.pg.query('select code_hash from students');
+  assert.ok(rows.every((r) => r.code_hash.startsWith('$2') && !/AAAA2222|BBBB3333/.test(r.code_hash)));
+});
+
+test('퀴즈 목록: 정답을 보내지 않고 열린 퀴즈만 문제를 보낸다', async () => {
+  const db = await fresh();
+  const open = await db.quiz('open');
+  await db.quiz('upcoming'); await db.quiz('closed'); await db.quiz('open', false);
+  let r = await db.rpc('get_my_quizzes', ...A);
+  assert.equal(r.student.name, '가상학생A');
+  assert.deepEqual(r.quizzes.map((x) => x.status).sort(), ['missed', 'open', 'upcoming']);
+  assert.ok(!/correct/i.test(JSON.stringify(r)));
+  const o = r.quizzes.find((x) => x.status === 'open');
+  assert.deepEqual(o.questions.map((x) => x.choices), [['가', '나', '다'], ['가', '나']]);
+  assert.ok(r.quizzes.filter((x) => x.status !== 'open').every((x) => !x.questions));
+  await db.rpc('submit_quiz', ...A, open.id, open.qs.map((id) => ({ questionId: id, choice: 1 })));
+  r = await db.rpc('get_my_quizzes', ...A);
+  const s = r.quizzes.find((x) => x.id === open.id);
+  assert.equal(s.status, 'submitted'); assert.equal(s.score, 20); assert.ok(!s.questions);
+  assert.equal((await db.rpc('get_my_quizzes', ...B)).quizzes.find((x) => x.id === open.id).status, 'open');
+});
+
+test('퀴즈 결과: 마감 후 제출한 본인에게만 문제, 내 답, 맞음/틀림, 정답을 보여 준다', async () => {
+  const db = await fresh();
+  const q = await db.quiz('open');
+  const mine = async (who) => (await db.rpc('get_my_quizzes', ...who)).quizzes.find((x) => x.id === q.id);
+  const hidden = (x) => assert.ok(!('review' in x) && !/correct|myChoice/i.test(JSON.stringify(x)), JSON.stringify(x));
+  await db.rpc('submit_quiz', ...A, q.id, [{ questionId: q.qs[0], choice: 3 }, { questionId: q.qs[1], choice: 1 }]);
+  hidden(await mine(A)); // 제출했지만 마감 전
+  hidden(await mine(B)); // 응시 전
+
+  await db.closeQuiz(q.id);
+  const done = await mine(A);
+  assert.equal(done.status, 'submitted'); assert.equal(done.score, 20); assert.ok(!done.questions);
+  assert.deepEqual(done.review, [
+    { position: 1, prompt: '문제1', points: 4, choices: ['가', '나', '다'], myChoice: 3, correctChoice: 2, isCorrect: false },
+    { position: 2, prompt: '문제2', points: 1, choices: ['가', '나'], myChoice: 1, correctChoice: 1, isCorrect: true },
+  ]);
+  const missed = await mine(B); // 제출하지 않은 학생에게는 마감 후에도 숨김
+  assert.equal(missed.status, 'missed'); assert.ok(!missed.questions); hidden(missed);
+  assert.deepEqual(await db.rpc('get_my_quizzes', A[0], B[1]), { ok: false, reason: 'auth' });
+
+  await db.pg.query('update quiz_questions set correct_choice = 3 where id = $1', [q.qs[0]]);
+  const fixed = await mine(A);
+  assert.equal(fixed.score, 100); assert.equal(fixed.review[0].isCorrect, true); assert.equal(fixed.review[0].correctChoice, 3);
+
+  await db.pg.query('update quizzes set published = false where id = $1', [q.id]);
+  assert.equal(await mine(A), undefined);
+});
+
+test('퀴즈 제출: 잘못된 답, 기간 외, 두 번째 제출 거부', async () => {
+  const db = await fresh();
+  const q = await db.quiz('open');
+  const other = await db.quiz('open');
+  const [a, b] = q.qs;
+  const bad = [
+    [],
+    [{ questionId: a, choice: 1 }],
+    [{ questionId: a, choice: 1 }, { questionId: a, choice: 1 }],
+    [{ questionId: a, choice: 1 }, { questionId: other.qs[0], choice: 1 }],
+    [{ questionId: a, choice: 1 }, { questionId: b, choice: 3 }],
+    [{ questionId: a, choice: 0 }, { questionId: b, choice: 1 }],
+    [{ questionId: a, choice: 1.5 }, { questionId: b, choice: 1 }],
+    [{ questionId: 'x', choice: 'y' }, 5],
+    [{ questionId: a, choice: 1 }, { questionId: b }],
+    [{ questionId: 1e30, choice: 1 }, { questionId: b, choice: 1e30 }],
+  ];
+  for (const ans of bad) {
+    assert.deepEqual(await db.rpc('submit_quiz', ...A, q.id, ans), { ok: false, reason: 'bad_answers' }, JSON.stringify(ans));
+  }
+  assert.equal((await db.rpc('submit_quiz', ...A, q.id, '{"a":1}')).reason, 'bad_answers');
+  assert.equal((await db.rpc('submit_quiz', ...A, q.id, null)).reason, 'bad_answers');
+  assert.equal((await db.pg.query('select count(*)::int as n from quiz_submissions')).rows[0].n, 0);
+  for (const args of [['closed'], ['upcoming'], ['open', false]]) {
+    const x = await db.quiz(...args);
+    const ans = x.qs.map((id) => ({ questionId: id, choice: 1 }));
+    assert.equal((await db.rpc('submit_quiz', ...A, x.id, ans)).reason, 'not_open');
+  }
+  assert.equal((await db.rpc('submit_quiz', ...A, 999999, [])).reason, 'not_open');
+  const good = [{ questionId: a, choice: 2 }, { questionId: b, choice: 1 }];
+  assert.equal((await db.rpc('submit_quiz', ...A, q.id, good)).score, 100);
+  assert.deepEqual(await db.rpc('submit_quiz', ...A, q.id, good), { ok: false, reason: 'already_submitted' });
+  assert.equal((await db.pg.query('select count(*)::int as n from quiz_answers')).rows[0].n, 2);
+});
+
+test('퀴즈 트리거와 입력 제약', async () => {
+  const db = await fresh();
+  const run = (sql, args) => db.pg.query(sql, args);
+  await assert.rejects(run("insert into quizzes (title, opens_at, closes_at, published) values ('빈 퀴즈', now(), now() + interval '1 hour', true)"), /문제/);
+  await assert.rejects(run("insert into quizzes (title, opens_at, closes_at) values ('거꾸로', now(), now() - interval '1 hour')"));
+  const q = await db.quiz('open');
+  const o = await db.quiz('open', false);
+  const ins = (pos, c3, c4, ok) => run("insert into quiz_questions (quiz_id, position, prompt, choice_1, choice_2, choice_3, choice_4, correct_choice) values ($1,$2,'p','a','b',$3,$4,$5)", [o.id, pos, c3, c4, ok]);
+  await assert.rejects(ins(3, null, null, 3)); // 빈 보기가 정답
+  await assert.rejects(ins(3, null, 'd', 1)); // 중간 보기를 비움
+  await assert.rejects(ins(1, 'c', null, 1)); // 문제 번호 중복
+  await ins(3, 'c', 'd', 4);
+  await assert.rejects(run('update quiz_questions set quiz_id = $1, position = 8 where id = $2', [o.id, q.qs[0]]), /옮길 수 없/);
+  await run('delete from quiz_questions where id = $1', [q.qs[1]]);
+  await assert.rejects(run('delete from quiz_questions where id = $1', [q.qs[0]]), /마지막 문제/);
+  await db.rpc('submit_quiz', ...A, q.id, [{ questionId: q.qs[0], choice: 1 }]);
+  await assert.rejects(run("insert into quiz_questions (quiz_id, position, prompt, choice_1, choice_2, correct_choice) values ($1, 9, 'p', 'a', 'b', 1)", [q.id]), /제출/);
+  await assert.rejects(run('delete from quiz_questions where id = $1', [q.qs[0]]), /제출/);
+  await assert.rejects(run("update quiz_questions set choice_1 = '바꿈' where id = $1", [q.qs[0]]), /제출/);
+  await assert.rejects(run('update quiz_questions set points = 9 where id = $1', [q.qs[0]]), /제출/);
+  await run("update quiz_questions set correct_choice = 1, prompt = '오타 수정' where id = $1", [q.qs[0]]);
+  assert.equal((await db.rpc('get_my_scores', ...A)).quizzes[0].score, 100);
+  await assert.rejects(run('delete from quizzes where id = $1', [q.id]));
+  await run('delete from quizzes where id = $1', [o.id]); // 제출이 없는 비공개 퀴즈는 문제와 함께 삭제 가능
+  await assert.rejects(db.marks([101, 0, 0, 0]));
+  await assert.rejects(db.marks([0, -1, 0, 0]));
+});
+
+test('PPT: 기간, 파일, 횟수, 소유자 확인', async () => {
+  const db = await fresh();
+  assert.equal((await db.prep()).reason, 'not_open'); // 기간 미설정
+  assert.equal((await db.rpc('get_my_ppt', ...A)).open, false);
+  await db.pptOpen();
+  assert.equal((await db.prep(A, 'a.exe', 'exe')).reason, 'bad_file');
+  assert.equal((await db.prep(A, 'a.pptx', 'pptx', 20 * MB + 1)).reason, 'bad_file');
+  assert.equal((await db.prep(A, 'a.pptx', 'pptx', 0)).reason, 'bad_file');
+  const p = await db.prep(A, '환율 발표(최종).pptx', 'pptx', 20 * MB);
+  assert.match(p.path, /^20990001\/[0-9a-f-]{36}\.pptx$/);
+  const row = (await db.pg.query('select * from ppt_submissions where id = $1', [p.id])).rows[0];
+  assert.equal(row.student_name, '가상학생A'); assert.equal(row.original_name, '환율 발표(최종).pptx');
+  assert.equal((await db.rpc('complete_ppt', ...A, p.id)).reason, 'file_missing');
+  await db.put(p.path);
+  assert.equal((await db.rpc('complete_ppt', ...B, p.id)).reason, 'not_found');
+  assert.deepEqual(await db.rpc('complete_ppt', ...A, p.id), { ok: true, cleanup: [] });
+  for (let i = 0; i < 4; i++) assert.equal((await db.prep()).ok, true);
+  assert.equal((await db.prep()).reason, 'attempts');
+  assert.equal((await db.rpc('get_my_ppt', ...A)).attemptsLeft, 0);
+  assert.equal((await db.prep(B)).ok, true);
+});
+
+test('PPT: 교체, 재완료, 마감 후 완료, 정리 재시도', async () => {
+  const db = await fresh();
+  await db.pptOpen();
+  const one = await db.prep();
+  await db.put(one.path);
+  await db.rpc('complete_ppt', ...A, one.id);
+  const two = await db.prep(A, '둘째.ppt', 'ppt');
+  assert.match(two.path, /\.ppt$/);
+  let list = (await db.rpc('get_my_ppt', ...A)).submissions;
+  assert.deepEqual(list.map((s) => [s.originalName, s.current]), [['발표.pptx', true]]); // 새 파일이 완료되기 전에는 유지
+  await db.put(two.path);
+  assert.deepEqual((await db.rpc('complete_ppt', ...A, two.id)).cleanup, [{ id: one.id, path: one.path }]);
+  list = (await db.rpc('get_my_ppt', ...A)).submissions;
+  assert.deepEqual(list.map((s) => [s.originalName, s.current]), [['둘째.ppt', true], ['발표.pptx', false]]);
+  const three = await db.prep();
+  assert.deepEqual(three.cleanup, [{ id: one.id, path: one.path }]); // 지우지 못한 파일을 다시 알려 줌
+  assert.equal((await db.rpc('mark_ppt_deleted', two.id)).ok, false); // 현재 파일은 삭제 처리 불가
+  assert.equal((await db.rpc('mark_ppt_deleted', one.id)).ok, true);
+  await db.put(three.path);
+  await db.pg.query("update course_settings set ppt_due_at = now() - interval '1 second'");
+  assert.equal((await db.rpc('complete_ppt', ...A, three.id)).reason, 'not_open');
+  assert.equal((await db.rpc('complete_ppt', ...A, two.id)).ok, true); // 이미 완료된 요청은 마감 후에도 같은 결과
+  assert.equal((await db.rpc('complete_ppt', ...A, one.id)).ok, true);
+  const current = (await db.pg.query("select id from ppt_submissions where status = 'uploaded'")).rows;
+  assert.deepEqual(current.map((r) => r.id), [two.id]);
+});
+
+test('PPT: 전체 900MB 제한에 진행 중인 업로드도 포함', async () => {
+  const db = await fresh();
+  await db.pptOpen();
+  await db.put('x/filler', 861 * MB);
+  const p = await db.prep(); // 861 + 20 ≤ 900
+  assert.equal(p.ok, true);
+  assert.equal((await db.prep(B)).reason, 'storage_full'); // 861 + 진행 중 20 + 새 파일 20 > 900
+  await db.put(p.path, 19 * MB); // 파일이 생기면 실제 크기로 계산: 861 + 19 + 20 = 900
+  assert.equal((await db.prep(B)).ok, true); // 정확히 900MB 는 허용
+  await db.pg.query("update ppt_submissions set created_at = now() - interval '3 hours'"); // 만료된 pending 은 제외
+  await db.put('x/one-more-byte', 1);
+  assert.equal((await db.prep(B)).reason, 'storage_full');
+});
+
+test('PPT: 교체된 파일의 예전 업로드 주소도 용량에 포함하고, 다시 올라온 파일은 정리한다', async () => {
+  const db = await fresh();
+  await db.pptOpen();
+  const one = await db.prep();
+  await db.put(one.path);
+  await db.rpc('complete_ppt', ...A, one.id);
+  const two = await db.prep();
+  await db.put(two.path, 1 * MB);
+  await db.rpc('complete_ppt', ...A, two.id);
+  await db.pg.query('delete from storage.objects where name = $1', [one.path]);
+  await db.rpc('mark_ppt_deleted', one.id);
+  await db.put('x/filler', 860 * MB);
+  assert.equal((await db.prep(B)).reason, 'storage_full'); // 861 + 예전 주소 20 + 새 파일 20 > 900
+  const aged = (t) => db.pg.query('update ppt_submissions set created_at = now() - $1::interval where id = $2', [t, one.id]);
+  await aged('2 hours 5 minutes'); // 주소는 기록보다 조금 늦게 발급되므로 여유를 둔다
+  assert.equal((await db.prep(B)).reason, 'storage_full');
+  await aged('3 hours');
+  assert.equal((await db.prep(B)).ok, true);
+  await db.pg.query("delete from storage.objects where name = 'x/filler'");
+  assert.deepEqual((await db.prep()).cleanup, []);
+  await db.put(one.path); // 예전 주소로 다시 올린 경우
+  assert.deepEqual((await db.prep()).cleanup, [{ id: one.id, path: one.path }]);
+});
+
+test('학생 등록: 다시 실행해도 점수와 코드를 유지하고, 명시할 때만 재발급', async () => {
+  const db = await fresh();
+  await db.marks([100, null, null, null]);
+  assert.deepEqual(await db.rpc('add_student', A[0], '다른이름', 'CCCC4444'), { ok: true, status: 'exists' });
+  assert.equal((await db.rpc('get_my_scores', ...A)).student.name, '가상학생A');
+  assert.deepEqual(await db.rpc('add_student', A[0], '가상학생A', 'CCCC4444', true), { ok: true, status: 'reset' });
+  assert.equal((await db.rpc('get_my_scores', ...A)).reason, 'auth');
+  assert.equal(score(await db.rpc('get_my_scores', A[0], 'CCCC4444'), 'attendance'), 100);
+  await assert.rejects(db.rpc('add_student', '20990003', '이름', 'weak'));
+});
+
+test('권한: 표는 모두 닫고, 서버용 함수만 service_role 에 연다', async () => {
+  const db = await fresh();
+  const tables = (await db.pg.query("select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'")).rows;
+  assert.equal(tables.length, 8);
+  assert.ok(tables.every((t) => t.relrowsecurity));
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    for (const t of tables) {
+      const { rows } = await db.pg.query("select has_table_privilege($1::name, $2::text, 'select, insert, update, delete, truncate') as ok", [role, `public.${t.relname}`]);
+      assert.equal(rows[0].ok, false, `${role} ${t.relname}`);
+    }
+  }
+  const fns = (await db.pg.query(`select p.oid::regprocedure::text as sig, p.proname, p.proconfig,
+      has_function_privilege('anon', p.oid, 'execute') as anon,
+      has_function_privilege('authenticated', p.oid, 'execute') as auth,
+      has_function_privilege('service_role', p.oid, 'execute') as svc
+    from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)`)).rows;
+  assert.deepEqual(fns.filter((f) => f.svc).map((f) => f.proname).sort(),
+    ['add_student', 'complete_ppt', 'get_my_ppt', 'get_my_quizzes', 'get_my_scores', 'mark_ppt_deleted', 'prepare_ppt', 'submit_quiz']);
+  for (const f of fns) {
+    assert.equal(f.anon || f.auth, false, f.sig);
+    assert.ok((f.proconfig || []).some((c) => /^search_path=("")?$/.test(c)), f.sig);
+  }
+  await db.pg.exec('set role service_role');
+  assert.equal((await db.rpc('get_my_scores', ...A)).ok, true);
+  await assert.rejects(db.pg.query('select * from students'), /permission denied/);
+  await db.pg.exec('reset role; set role anon');
+  await assert.rejects(db.rpc('get_my_scores', ...A), /permission denied/);
+  await db.pg.exec('reset role');
+});
+
+test('비공개 버킷, SQL 재실행, 예시 데이터', async () => {
+  const db = await fresh();
+  const b = (await db.pg.query("select * from storage.buckets where id = 'ppt'")).rows[0];
+  assert.equal(b.public, false); assert.equal(Number(b.file_size_limit), 20971520); assert.equal(b.allowed_mime_types.length, 2);
+  await db.pg.exec(db.setup('supabase.sql'));
+  await db.pg.exec(db.setup('sample-data.sql'));
+  await db.pg.exec(db.setup('sample-data.sql'));
+  const n = (await db.pg.query('select (select count(*)::int from quizzes) as q, (select count(*)::int from quiz_questions) as qq')).rows[0];
+  assert.deepEqual(n, { q: 1, qq: 3 });
+  assert.match((await db.pg.query('select title from quizzes')).rows[0].title, /예시/);
+});
+
+test('데모의 마감된 퀴즈: 제출한 학생만 결과를 본다', async () => {
+  const { CLOSED_QUIZ } = require('../tools/demo.js');
+  const db = await openDb();
+  await db.pg.exec(db.setup('sample-data.sql'));
+  await db.pg.exec(CLOSED_QUIZ);
+  const closed = async (no, code) => (await db.rpc('get_my_quizzes', no, code)).quizzes.find((q) => q.title.startsWith('[데모]'));
+  const one = await closed('20990001', 'DEMQ2345');
+  assert.equal(one.score, 50); assert.deepEqual(one.review.map((r) => r.isCorrect), [true, false]);
+  const two = await closed('20990002', 'DEMQ6789');
+  assert.equal(two.status, 'missed'); assert.ok(!two.review && !two.questions);
+});
