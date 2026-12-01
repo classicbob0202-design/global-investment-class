@@ -50,6 +50,38 @@ test('총점: 설계서 검산 예시, 빈칸과 0점', async () => {
   assert.equal(r.total, 46.5); assert.equal(r.coveredWeight, 100); assert.equal(r.provisional, false); assert.equal(score(r, 'final'), 0);
 });
 
+test('교수용 총점표: 학생 화면과 총점이 같고, 점수를 고치면 바로 바뀌며, 교수만 볼 수 있다', async () => {
+  const db = await fresh();
+  const q = await db.quiz('open');
+  await db.rpc('submit_quiz', ...A, q.id, [{ questionId: q.qs[0], choice: 2 }, { questionId: q.qs[1], choice: 2 }]);
+  await db.closeQuiz(q.id);
+  const rows = async () => (await db.pg.query('select * from public.score_summary order by "학번"')).rows
+    .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, ['학번', '이름', '상태', '비고'].includes(k) || v === null ? v : Number(v)])));
+
+  await db.marks([100, 90, 70, 85]);
+  let [one, two] = await rows();
+  assert.deepEqual(one, { 학번: A[0], 이름: '가상학생A', 출석: 100, 퀴즈: 80, PPT: 90, 중간: 70, 기말: 85, 총점: 80.5, '반영 배점(%)': 100, 상태: '모두 반영', 비고: null });
+  assert.deepEqual(two, { 학번: B[0], 이름: '가상학생B', 출석: null, 퀴즈: 0, PPT: null, 중간: null, 기말: null, 총점: 0, '반영 배점(%)': 5, 상태: '잠정', 비고: null });
+
+  await db.marks([100, 90, 70, null]); // 기말을 지우면 바로 잠정 총점으로 바뀐다
+  [one] = await rows();
+  assert.equal(one.총점, 46.5); assert.equal(one.기말, null); assert.equal(one.상태, '잠정'); assert.equal(one['반영 배점(%)'], 60);
+
+  await db.pg.query('delete from scores where student_no = $1', [B[0]]); // 점수 행이 없어도 표에는 나온다
+  for (const [who, row] of [[A, (await rows())[0]], [B, (await rows())[1]]]) {
+    const mine = await db.rpc('get_my_scores', ...who);
+    assert.equal(row.총점, mine.total); assert.equal(row['반영 배점(%)'], mine.coveredWeight);
+    assert.equal(row.상태 === '잠정', mine.provisional); assert.equal(row.퀴즈, score(mine, 'quiz'));
+  }
+
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    const { rows: [r] } = await db.pg.query("select has_table_privilege($1::name, 'public.score_summary', 'select, insert, update, delete') as ok", [role]);
+    assert.equal(r.ok, false, role);
+  }
+  const { rows: [v] } = await db.pg.query("select reloptions from pg_class where oid = 'public.score_summary'::regclass");
+  assert.ok(v.reloptions.includes('security_invoker=true'));
+});
+
 test('점수 행과 퀴즈가 없어도 조회된다', async () => {
   const db = await fresh();
   await db.pg.query('delete from scores where student_no = $1', [A[0]]);
@@ -368,6 +400,8 @@ test('데모의 마감된 퀴즈: 제출한 학생만 결과를 본다', async (
   const closed = async (no, code) => (await db.rpc('get_my_quizzes', no, code)).quizzes.find((q) => q.title.startsWith('[데모]'));
   const one = await closed('20990001', 'DEMQ2345');
   assert.equal(one.score, 50); assert.deepEqual(one.review.map((r) => r.isCorrect), [true, false]);
+  const total = await db.rpc('get_my_scores', '20990001', 'DEMQ2345');
+  assert.equal(total.total, 79); assert.equal(total.coveredWeight, 100); assert.equal(total.provisional, true); // 예시 퀴즈가 아직 마감 전
   const two = await closed('20990002', 'DEMQ6789');
   assert.equal(two.status, 'missed'); assert.ok(!two.review && !two.questions);
 });

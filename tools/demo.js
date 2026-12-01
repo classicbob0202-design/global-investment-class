@@ -31,6 +31,9 @@ begin
   returning id into v_submission_id;
   insert into public.quiz_answers (submission_id, question_id, choice)
   select v_submission_id, q.id, 2 from public.quiz_questions q where q.quiz_id = v_quiz_id;
+
+  -- 총점 계산을 볼 수 있게 첫 번째 학생의 점수를 넣습니다. 퀴즈 50점과 합치면 79.0점(잠정)입니다.
+  update public.scores set attendance = 100, ppt = 90, midterm = 70, final_exam = 85 where student_no = '20990001';
 end;
 $$;
 `;

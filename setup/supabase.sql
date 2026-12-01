@@ -241,15 +241,15 @@ drop trigger if exists guard_question on public.quiz_questions;
 create trigger guard_question before insert or update or delete on public.quiz_questions
   for each row execute function private.guard_question();
 
--- ---------- 서버용 함수: 점수 ----------
+-- ---------- 점수 계산과 교수용 총점표 ----------
 -- 총점 = 출석 10% + 퀴즈 5% + PPT 5% + 중간 40% + 기말 40% (배점은 이 함수에서만 정합니다)
-create or replace function public.get_my_scores(p_student_no text, p_code text)
+-- 학생 화면(get_my_scores)과 교수용 총점표(score_summary)가 함께 쓰므로 두 총점은 항상 같습니다.
+create or replace function private.score_details(p_student_no text)
 returns jsonb
-language plpgsql stable security definer
+language plpgsql stable
 set search_path = ''
 as $$
 declare
-  v_name text := private.verify_student(p_student_no, p_code);
   v_s public.scores%rowtype;
   v_quiz numeric;
   v_closed integer;
@@ -257,10 +257,6 @@ declare
   v_quizzes jsonb;
   v_result jsonb;
 begin
-  if v_name is null then
-    return jsonb_build_object('ok', false, 'reason', 'auth');
-  end if;
-
   -- 점수 행이 없어도 모든 값이 null 인 채로 계속 진행합니다.
   select * into v_s from public.scores s where s.student_no = p_student_no;
 
@@ -278,8 +274,6 @@ begin
   where q.published;
 
   select jsonb_build_object(
-      'ok', true,
-      'student', jsonb_build_object('studentNo', p_student_no, 'name', v_name),
       'items', jsonb_agg(jsonb_build_object('key', i.key, 'label', i.label, 'weight', i.weight, 'score', round(i.score, 1)) order by i.ord),
       'quizzes', v_quizzes,
       'total', round(sum(coalesce(i.score, 0) * i.weight) / 100, 1),
@@ -296,6 +290,47 @@ begin
   ) as i (ord, key, label, weight, score);
 
   return v_result;
+end;
+$$;
+
+-- 교수용 총점표 (보기 전용). 점수는 scores 표에 입력하고, 여기서는 자동으로 계산된 총점을 봅니다.
+-- security_invoker: 보는 사람의 권한으로 조회하므로, 대시보드에 로그인한 교수(postgres 역할)만 볼 수 있습니다.
+create or replace view public.score_summary
+with (security_invoker = true)
+as
+select s.student_no as "학번",
+       s.name as "이름",
+       max(i.score) filter (where i.key = 'attendance') as "출석",
+       max(i.score) filter (where i.key = 'quiz') as "퀴즈",
+       max(i.score) filter (where i.key = 'ppt') as "PPT",
+       max(i.score) filter (where i.key = 'midterm') as "중간",
+       max(i.score) filter (where i.key = 'final') as "기말",
+       (d.details ->> 'total')::numeric as "총점",
+       (d.details ->> 'coveredWeight')::integer as "반영 배점(%)",
+       case when (d.details ->> 'provisional')::boolean then '잠정' else '모두 반영' end as "상태",
+       d.details ->> 'note' as "비고"
+from public.students s
+cross join lateral (select private.score_details(s.student_no) as details) d
+cross join lateral jsonb_to_recordset(d.details -> 'items') as i (key text, score numeric)
+group by s.student_no, s.name, d.details;
+comment on view public.score_summary is '교수용 총점표 (보기 전용). 점수는 scores 표에 입력하세요';
+revoke all on table public.score_summary from public, anon, authenticated, service_role;
+
+-- ---------- 서버용 함수: 점수 ----------
+create or replace function public.get_my_scores(p_student_no text, p_code text)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_name text := private.verify_student(p_student_no, p_code);
+begin
+  if v_name is null then
+    return jsonb_build_object('ok', false, 'reason', 'auth');
+  end if;
+
+  return jsonb_build_object('ok', true, 'student', jsonb_build_object('studentNo', p_student_no, 'name', v_name))
+    || private.score_details(p_student_no);
 end;
 $$;
 
