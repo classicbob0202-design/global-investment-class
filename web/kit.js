@@ -40,29 +40,46 @@
     return wrap;
   }
 
-  // res: /api/scores 의 응답
-  function renderScores(out, res) {
+  // 항목별 안내: 점수가 아직 없을 때와 계산 방식
+  var ITEM_HINTS = {
+    quiz: ['아직 마감된 퀴즈가 없습니다.', '공개된 퀴즈 중 마감된 퀴즈의 평균입니다. 제출하지 않고 마감된 퀴즈는 0점입니다.'],
+    ppt: ['아직 채점되지 않았습니다.', '마지막으로 제출 완료된 PPT로 채점합니다.'],
+    midterm: ['아직 입력되지 않았습니다.', ''],
+    final: ['아직 입력되지 않았습니다.', ''],
+    attendance: ['아직 입력되지 않았습니다.', ''],
+  };
+
+  function scoreCard(out, label, value, sub) {
+    var card = out.appendChild(el('div', 'kit-score-total'));
+    card.appendChild(el('span', 'kit-score-label', label));
+    card.appendChild(el('strong', null, fmt(value)));
+    card.appendChild(el('span', 'kit-muted', sub));
+    return card;
+  }
+
+  // 한 항목의 점수 (res: /api/scores 의 응답, key: attendance | quiz | ppt | midterm | final)
+  function renderItem(out, res, key) {
+    var item = res.items.filter(function (i) { return i.key === key; })[0];
     out.textContent = '';
-    var total = out.appendChild(el('div', 'kit-score-total'));
-    total.appendChild(el('span', 'kit-score-label', res.provisional ? '현재 총점 (잠정)' : '총점'));
-    total.appendChild(el('strong', null, fmt(res.total)));
-    total.appendChild(el('span', 'kit-muted', '100점 만점 · 반영된 배점 ' + res.coveredWeight + '%'));
+    if (!item) return;
+    var sub = '100점 만점 · 총점 반영 ' + item.weight + '%';
+    if (item.score != null) sub += ' (' + (Math.round(item.score * item.weight) / 100) + '점)';
+    scoreCard(out, item.label + ' 점수', item.score, sub);
+    var hint = ITEM_HINTS[key] || ['', ''];
+    if (item.score == null && hint[0]) out.appendChild(el('p', 'kit-hint', hint[0]));
+    if (hint[1]) out.appendChild(el('p', 'kit-hint', hint[1]));
+  }
+
+  // 내 점수: 총점만 보여 줍니다. 항목별 점수는 각 메뉴에서 봅니다.
+  function renderTotal(out, res) {
+    out.textContent = '';
+    scoreCard(out, res.provisional ? '현재 총점 (잠정)' : '총점', res.total, '100점 만점 · 반영된 배점 ' + res.coveredWeight + '%');
     if (res.provisional) {
-      out.appendChild(el('p', 'kit-hint', '아직 입력되지 않은 점수나 마감되지 않은 퀴즈가 있거나, 마감된 퀴즈가 없어 총점이 바뀔 수 있습니다. "–"로 표시된 항목은 0점으로 계산됩니다.'));
-    }
-    out.appendChild(table('항목별 점수 (각 100점 만점)', ['항목', '반영 비율', '점수'], res.items.map(function (i) {
-      return [i.label, i.weight + '%', fmt(i.score)];
-    })));
-    if (res.quizzes.length) {
-      out.appendChild(table('퀴즈별 점수 (마감된 퀴즈만 평균에 반영)', ['퀴즈', '상태', '점수'], res.quizzes.map(function (q) {
-        var state = q.submitted ? (q.closed ? '제출 · 반영' : '제출 · 마감 전') : (q.closed ? '미제출 · 0점 반영' : '진행 중');
-        return [q.title, state, fmt(q.closed && !q.submitted ? 0 : q.score)];
-      })));
-      out.appendChild(el('p', 'kit-hint', '제출한 퀴즈의 문제별 결과와 정답은 마감 후 "퀴즈" 탭에서 볼 수 있습니다.'));
+      out.appendChild(el('p', 'kit-hint', '아직 입력되지 않은 점수나 마감되지 않은 퀴즈가 있거나, 마감된 퀴즈가 없어 총점이 바뀔 수 있습니다. 입력되지 않은 항목은 0점으로 계산됩니다.'));
     }
     if (res.note) out.appendChild(el('p', 'kit-notes', '비고: ' + res.note));
     out.appendChild(el('p', 'kit-hint', '공식 성적은 학교 시스템을 따릅니다.'));
   }
 
-  window.Kit = { el: el, postJSON: postJSON, status: status, renderScores: renderScores };
+  window.Kit = { el: el, postJSON: postJSON, status: status, renderItem: renderItem, renderTotal: renderTotal };
 })();

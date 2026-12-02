@@ -1,19 +1,25 @@
-/* 강의실 디자인: 교수 홈페이지(index.html)와 같은 색을 kit.css 변수에 적용합니다. */
+/* 강의실 디자인: 교수 홈페이지(web/site.css)와 같은 밝은 색을 kit.css 변수에 적용합니다. */
 :root {
-  color-scheme: dark;
-  --kit-bg: #0e1013; --kit-surface: #14171c; --kit-ink: #edece8; --kit-muted: #a3a8b3; --kit-line: #343a44;
-  --kit-brand: #edece8; --kit-on-brand: #08090a; --kit-tint: #1a1e24; --kit-accent: #f59e0b; --kit-danger: #fb8a9b; --kit-ok: #6ee7b7;
-  --kit-radius: 2px;
+  color-scheme: light;
+  --kit-bg: #f7f5f0; --kit-surface: #ffffff; --kit-ink: #1f2328; --kit-muted: #5b6270; --kit-line: #e3ded3;
+  --kit-brand: #1f2328; --kit-on-brand: #ffffff; --kit-tint: #fbf3e4; --kit-accent: #b45309; --kit-danger: #b3261e; --kit-ok: #1e6b45;
+  --kit-radius: 10px;
   --serif: "Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Malgun Gothic", sans-serif;
 }
 [hidden] { display: none !important; }
+body { font-size: 15px; }
+.kit-btn { min-height: 44px; padding: 0 20px; font-size: 15px; }
+.kit-panel { padding: 20px; }
+.kit-field label { font-size: 13px; }
+.kit-table { font-size: 14px; }
+.kit-header { background: rgba(247, 245, 240, .94); }
 main { min-height: 72vh; padding-bottom: 64px; }
 h1, h2, h3 { font-family: var(--serif); line-height: 1.35; }
-h2 { font-size: 24px; margin: 32px 0 8px; }
-.kit-logo { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: .04em; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #d97706; }
-.title { padding: 56px 0 8px; }
-.title h1 { font-size: clamp(28px, 5vw, 44px); margin: 0; }
+h2 { font-size: 19px; margin: 28px 0 8px; }
+.kit-logo { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--kit-accent); }
+.title { padding: 32px 0 4px; }
+.title h1 { font-size: clamp(22px, 4vw, 30px); margin: 0; }
 .eyebrow { margin: 0 0 8px; color: var(--kit-accent); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
 #login { max-width: 680px; }
 .kit-status:empty { display: none; }
@@ -27,22 +33,30 @@ h2 { font-size: 24px; margin: 32px 0 8px; }
 .room-bar, .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .room-bar { margin-top: 24px; }
 .room-bar p, .panel-head p { margin: 0; }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin: 8px 0 24px; border: 1px solid var(--kit-line); }
-.tabs button { min-height: 52px; padding: 0 8px; border: 0; border-right: 1px solid var(--kit-line); background: transparent; color: var(--kit-muted); font: 600 15px var(--kit-font); cursor: pointer; }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); margin: 8px 0 24px; border: 1px solid var(--kit-line); }
+.tabs button { min-height: 46px; padding: 0 6px; border: 0; border-right: 1px solid var(--kit-line); background: transparent; color: var(--kit-muted); font: 600 14px var(--kit-font); cursor: pointer; }
 .tabs button:last-child { border-right: 0; }
+@media (max-width: 640px) {
+  .tabs { grid-template-columns: repeat(3, 1fr); }
+  .tabs button:nth-child(3n) { border-right: 0; }
+  .tabs button:nth-child(-n+3) { border-bottom: 1px solid var(--kit-line); }
+}
+.score-slot:empty { display: none; }
+.score-slot { margin-bottom: 24px; }
+.score-slot .kit-score-total { margin-top: 0; }
 .tabs button[aria-selected=true] { background: var(--kit-tint); color: var(--kit-ink); box-shadow: inset 0 -3px var(--kit-accent); }
 
 .quiz { margin-top: 16px; }
 .quiz-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.quiz-head h3 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.quiz-head h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .badge { padding: 2px 10px; border: 1px solid var(--kit-line); color: var(--kit-muted); font-size: 13px; white-space: nowrap; }
 .badge.is-open { border-color: var(--kit-accent); color: var(--kit-accent); }
 .badge.is-submitted { border-color: var(--kit-ok); color: var(--kit-ok); }
-.quiz-score { margin: 12px 0 0; font-size: 18px; font-weight: 700; }
+.quiz-score { margin: 12px 0 0; font-size: 16px; font-weight: 700; }
 .review { margin-top: 16px; border-top: 1px solid var(--kit-line); }
 .review summary { min-height: 44px; padding: 12px 0; font-weight: 600; cursor: pointer; }
 .review-item { padding: 16px 0; border-top: 1px solid var(--kit-line); }
-.review-item h4 { margin: 0 0 8px; font-family: var(--kit-font); font-size: 16px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.review-item h4 { margin: 0 0 8px; font-family: var(--kit-font); font-size: 15px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .review-mark { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
 .review-mark.is-right { color: var(--kit-ok); }
 .review-mark.is-wrong { color: var(--kit-danger); }
@@ -69,7 +83,7 @@ progress { width: 100%; height: 12px; margin-top: 16px; accent-color: var(--kit-
 .file-list .is-current span { color: var(--kit-ok); }
 
 .kit-score-total { display: grid; gap: 4px; margin-top: 24px; padding: 24px; border: 1px solid var(--kit-line); border-left: 3px solid var(--kit-accent); background: var(--kit-surface); }
-.kit-score-total strong { font: 600 56px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+.kit-score-total strong { font: 700 40px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
 .kit-score-label { color: var(--kit-accent); font-size: 14px; }
 .kit-table th[scope=row] { white-space: normal; overflow-wrap: anywhere; min-width: 96px; font-weight: 500; }
 .kit-notes { overflow-wrap: anywhere; white-space: pre-wrap; }

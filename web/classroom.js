@@ -78,11 +78,11 @@
     $('quiz-list').textContent = '';
     $('ppt-info').textContent = '';
     $('ppt-list').textContent = '';
-    $('score-result').textContent = '';
+    tabs.forEach(function (t) { $('score-' + t).textContent = ''; });
     $('ppt-form').reset();
     $('ppt-retry').hidden = true;
     $('ppt-progress').hidden = true;
-    ['quiz-status', 'ppt-status', 'score-status', 'login-status'].forEach(function (id) { status($(id), '', ''); });
+    ['quiz-status', 'ppt-status', 'login-status'].forEach(function (id) { status($(id), '', ''); });
     document.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
     $('room').hidden = true;
     $('login').hidden = false;
@@ -98,7 +98,7 @@
   });
 
   /* ---------- 탭 ---------- */
-  var tabs = ['quiz', 'ppt', 'score'];
+  var tabs = ['quiz', 'ppt', 'midterm', 'final', 'attendance', 'total'];
   function selectTab(name) {
     tabs.forEach(function (t) {
       var on = t === name;
@@ -106,6 +106,7 @@
       $('tab-' + t).tabIndex = on ? 0 : -1;
       $('panel-' + t).hidden = !on;
     });
+    loadScore(name);
     if (name === 'ppt' && !uploading) loadPpt();
   }
   tabs.forEach(function (t, i) {
@@ -349,17 +350,19 @@
   }
   $('ppt-retry').addEventListener('click', function () { if (unfinished && !uploading) finish(); });
 
-  /* ---------- 내 점수 ---------- */
-  $('score-load').addEventListener('click', function () {
-    var button = $('score-load');
-    button.disabled = true;
-    $('score-result').textContent = '';
-    status($('score-status'), '', '조회하는 중입니다…');
+  /* ---------- 메뉴별 점수 ---------- */
+  // 메뉴를 열 때마다 본인 점수를 새로 불러와 그 메뉴의 항목만 보여 줍니다. '내 점수'에는 총점만 보여 줍니다.
+  function loadScore(name) {
+    var out = $('score-' + name);
+    var box = el('p', 'kit-status');
+    box.setAttribute('role', 'status');
+    out.textContent = '';
+    out.appendChild(box);
+    status(box, '', '점수를 불러오는 중입니다…');
     api('scores', {}, function (res) {
-      button.disabled = false;
-      if (!res.ok) { status($('score-status'), 'err', res.message); return; }
-      status($('score-status'), '', '');
-      Kit.renderScores($('score-result'), res);
+      if (!res.ok) { status(box, 'err', res.message); return; }
+      if (name === 'total') Kit.renderTotal(out, res);
+      else Kit.renderItem(out, res, name === 'attendance' ? 'attendance' : name);
     });
-  });
+  }
 })();

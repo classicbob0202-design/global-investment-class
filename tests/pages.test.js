@@ -52,6 +52,21 @@ test('강의실: 외부 코드와 브라우저 저장소를 쓰지 않는다', (
   }
 });
 
+test('강의실: 메뉴 6개를 순서대로 나누고, 메뉴마다 점수 칸을 둔다', () => {
+  const html = read('classroom.html');
+  const tabs = [...html.matchAll(/<button id="tab-(\w+)"[^>]*role="tab"[^>]*>([^<]+)<\/button>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(tabs, [['quiz', '퀴즈'], ['ppt', 'PPT 제출'], ['midterm', '중간'], ['final', '기말'], ['attendance', '출석'], ['total', '내 점수']]);
+  for (const [id] of tabs) {
+    assert.match(html, new RegExp(`id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}"`), id);
+    assert.ok(html.includes(`id="score-${id}"`), `score-${id}`);
+  }
+  const js = read('web/classroom.js');
+  assert.match(js, /var tabs = \['quiz', 'ppt', 'midterm', 'final', 'attendance', 'total'\]/);
+  const kit = read('web/kit.js');
+  const total = kit.slice(kit.indexOf('function renderTotal'), kit.indexOf('window.Kit'));
+  assert.ok(total.length > 50 && !/items|table\(/.test(total), '내 점수에는 항목별 점수가 없어야 함');
+});
+
 test('강의실: 보안 헤더', () => {
   const rule = JSON.parse(read('vercel.json')).headers.find((h) => h.source === '/classroom.html');
   const get = (k) => rule.headers.find((h) => h.key === k).value;

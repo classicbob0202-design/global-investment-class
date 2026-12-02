@@ -1,964 +1,174 @@
-<!DOCTYPE html>
-<html lang="ko" class="scroll-smooth bg-[#0E1013] text-[#EDECE8]">
+<!doctype html>
+<html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prof. Taewan Kim — Dept. of Financial Management, Dong-eui Univ.</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        canvas: '#0E1013',
-                        paper: '#14171C',
-                        paperElevated: '#1A1E24',
-                        hairline: 'rgba(255, 255, 255, 0.08)',
-                        hairlineStrong: 'rgba(255, 255, 255, 0.16)',
-                        ivory: '#EDECE8',
-                        muted: '#8F94A0',
-                        ink: '#08090A',
-                        ochre: '#D97706',
-                        ochreSubtle: '#B45309',
-                        racingGreen: '#047857',
-                        crimson: '#BE123C'
-                    },
-                    fontFamily: {
-                        serif: ['"Cormorant Garamond"', '"Noto Serif KR"', 'Georgia', 'serif'],
-                        sans: ['"Inter"', '"Noto Sans KR"', '-apple-system', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', '"SF Mono"', 'Menlo', 'monospace']
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- Google Fonts: Editorial Serif + Tech Monospace + Modern Sans -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <!-- Lucide / FontAwesome Minimal icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
-    <style>
-        /* Taste-Skill Design Directives */
-        * {
-            box-sizing: border-box;
-            border-color: rgba(255, 255, 255, 0.08);
-        }
-        body {
-            font-family: 'Inter', 'Noto Sans KR', sans-serif;
-            background-color: #0E1013;
-            color: #EDECE8;
-            -webkit-font-smoothing: antialiased;
-        }
-        .serif-heading {
-            font-family: 'Cormorant Garamond', 'Noto Serif KR', Georgia, serif;
-            letter-spacing: -0.02em;
-        }
-        .editorial-mono {
-            font-family: 'JetBrains Mono', monospace;
-            font-feature-settings: "tnum" 1, "zero" 1;
-        }
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #0E1013;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #252A33;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #3A4250;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>김태완 교수 · 동의대학교 금융경영학과</title>
+<meta name="description" content="동의대학교 금융경영학과 김태완 교수 홈페이지와 글로벌 투자 경영론 강의실">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="web/site.css">
 </head>
-<body class="selection:bg-[#EDECE8] selection:text-[#0E1013]">
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#about"><span class="dot" aria-hidden="true"></span>김태완 교수 <small>동의대학교 금융경영학과</small></a>
+    <nav class="site-nav" aria-label="사이트 메뉴">
+      <a href="#about">소개</a>
+      <a href="#global-investment">글로벌 투자 경영론</a>
+      <a href="#contact">연락처</a>
+      <a class="btn" href="classroom.html">강의실</a>
+    </nav>
+  </div>
+</header>
 
-    <!-- ARCHIVAL TOP INDEX BAR -->
-    <header class="sticky top-0 z-50 bg-[#0E1013]/90 backdrop-blur-md border-b border-hairline">
-        <div class="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between text-xs editorial-mono">
-            <div class="flex items-center gap-4">
-                <span class="text-white font-semibold flex items-center gap-2 whitespace-nowrap">
-                    <span class="w-2 h-2 rounded-full bg-ochre inline-block"></span>
-                    <span>PROF. TAEWAN KIM</span>
-                </span>
-                <span class="text-muted hidden sm:inline xl:hidden">|</span>
-                <span class="text-muted hidden sm:inline xl:hidden tracking-wider whitespace-nowrap">DONG-EUI UNIV. / FINANCIAL MANAGEMENT</span>
-            </div>
-            
-            <nav class="hidden xl:flex items-center gap-6 text-muted whitespace-nowrap">
-                <a href="#about" class="hover:text-ivory transition-colors">01. Dossier</a>
-                <a href="#research" class="hover:text-ivory transition-colors">02. Macro Dynamics</a>
-                <a href="#dialectic" class="hover:text-ivory transition-colors">03. Duality of Thought</a>
-                <a href="#curriculum" class="hover:text-ivory transition-colors">04. Pedagogy</a>
-                <a href="#global-investment" class="hover:text-ivory transition-colors">05. Syllabus</a>
-                <a href="#contact" class="hover:text-ivory transition-colors">06. Contact</a>
-            </nav>
-
-            <div class="flex items-center gap-3">
-                <span class="hidden sm:inline whitespace-nowrap text-[11px] text-muted border border-hairline px-2 py-0.5 rounded-sm">DEU-FIN-2026</span>
-                <a href="classroom.html" class="shrink-0 whitespace-nowrap bg-ivory text-ink px-3 py-1 text-[11px] font-medium hover:bg-white transition-colors">
-                    강의실
-                </a>
-            </div>
+<main>
+  <!-- 01 소개: 한 화면 -->
+  <section id="about" class="intro" aria-labelledby="about-title">
+    <div class="wrap">
+      <div class="intro-card">
+        <div>
+          <p class="eyebrow">01 소개</p>
+          <h1 id="about-title">김태완 교수 <span>Taewan Kim, Ph.D.</span></h1>
+          <p>거시경제의 경기변동과 자본시장의 질서를 연구합니다. 비선형적 경기변동과 시장 충격의 전이, 기업 재무구조의 효율성을 실증 시계열 데이터로 분석합니다.</p>
+          <p>“불확실성은 거시 파동의 숙명이나, 원리를 이해하는 자에게는 정밀한 기회가 된다.” · 연구실 밖에서는 바흐의 음악과 배드민턴으로 균형을 찾습니다.</p>
         </div>
-    </header>
+        <dl class="facts">
+          <div><dt>소속</dt><dd>동의대학교 상경대학 금융경영학과</dd></div>
+          <div><dt>연구 분야</dt><dd>거시금융 · 경기변동(VAR) · 기업 자본구조 · 자산가격</dd></div>
+          <div><dt>담당 강좌</dt><dd>
+            <ul class="chips">
+              <li class="is-on">글로벌 투자 경영론</li>
+              <li>거시경제분석</li>
+              <li>재무관리</li>
+              <li>금융시장론</li>
+              <li>투자론</li>
+            </ul>
+          </dd></div>
+          <div><dt>면담</dt><dd>상경관 5층 교수연구실 · 화/목 14:00–16:30 (예약제)</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-8 divide-y divide-hairline">
-
-        <!-- HERO SECTION: ASYMMETRIC EDITORIAL COVER -->
-        <section id="about" class="py-16 md:py-24">
-            <!-- Archival Metadata Header -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-10 border-b border-hairline text-[11px] editorial-mono text-muted mb-12">
-                <div>
-                    <span class="block text-white/40 mb-1">FACULTY</span>
-                    <span class="text-ivory">상경대학 금융경영학과</span>
-                </div>
-                <div>
-                    <span class="block text-white/40 mb-1">ACADEMIC FOCUS</span>
-                    <span class="text-ivory">경기변동론 · 기업금융</span>
-                </div>
-                <div>
-                    <span class="block text-white/40 mb-1">LOCATION</span>
-                    <span class="text-ivory">부산 가야캠퍼스 연구실</span>
-                </div>
-                <div>
-                    <span class="block text-white/40 mb-1">STATUS</span>
-                    <span class="text-ochre flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-ochre animate-pulse"></span>
-                        Autumn Semester Active
-                    </span>
-                </div>
-            </div>
-
-            <!-- Asymmetric Headline & Profile Block -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-                
-                <div class="lg:col-span-8 space-y-8">
-                    <p class="editorial-mono text-xs uppercase tracking-widest text-ochre">Curated Scholarly Portfolio</p>
-                    <h1 class="serif-heading text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[1.08] font-normal text-ivory">
-                        거시경제의 <i>동학적 파동</i>과<br>
-                        자본시장의 <i>수리적 질서</i>를 탐구합니다.
-                    </h1>
-                    
-                    <p class="text-base sm:text-lg text-muted font-normal leading-relaxed max-w-2xl">
-                        동의대학교 금융경영학과 김태완 교수 연구실은 비선형적 경기변동(Business Cycles)과 시장 충격 전이, 기업 재무 구조의 효율성을 계량화합니다. 연구실 밖에서는 바흐의 대위법적 건축미와 코트 위 배드민턴의 순발력 있는 풋워크를 통해 지성과 체력의 정밀한 균형을 유지합니다.
-                    </p>
-
-                    <!-- Key Quotation Anchor -->
-                    <div class="p-6 bg-paper border border-hairline border-l-2 border-l-ochre">
-                        <blockquote class="serif-heading text-xl sm:text-2xl italic text-ivory/90 mb-3">
-                            “불확실성은 거시 파동의 숙명이나, 원리를 이해하는 자에게는 정밀한 기회가 된다.”
-                        </blockquote>
-                        <div class="flex items-center justify-between text-xs editorial-mono text-muted">
-                            <span>PROF. TAEWAN KIM, PH.D.</span>
-                            <span>RESEARCH STATEMENT // FOLIO 01</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right Side Archival Identity Plate -->
-                <div class="lg:col-span-4 bg-paper border border-hairline p-6 sm:p-7 space-y-6">
-                    <div class="flex items-center justify-between border-b border-hairline pb-4 text-xs editorial-mono text-muted">
-                        <span>PORTRAIT DOSSIER</span>
-                        <span>REF #TK-DEU</span>
-                    </div>
-
-                    <!-- Profile Visual Construct (Typography & Geometric Form) -->
-                    <div class="w-full aspect-[4/3] bg-[#0A0B0D] border border-hairline relative flex flex-col justify-between p-5 overflow-hidden">
-                        <div class="flex justify-between items-start z-10">
-                            <span class="editorial-mono text-[10px] text-muted">DEPT. OF FINANCE</span>
-                            <div class="w-6 h-6 border border-hairline flex items-center justify-center text-[10px] editorial-mono text-ochre">
-                                48
-                            </div>
-                        </div>
-
-                        <!-- Minimal graphic center -->
-                        <div class="text-center z-10">
-                            <div class="serif-heading text-4xl text-ivory italic tracking-wider">金 泰 完</div>
-                            <div class="editorial-mono text-[11px] text-muted mt-1 uppercase tracking-widest">Taewan Kim, Ph.D.</div>
-                        </div>
-
-                        <div class="flex justify-between items-end text-[10px] editorial-mono text-white/40 z-10">
-                            <span>CYCLE DYNAMICS</span>
-                            <span>CORP FINANCE</span>
-                        </div>
-
-                        <!-- Architectural grid background watermark -->
-                        <div class="absolute inset-0 opacity-10 flex items-center justify-center pointer-events-none">
-                            <i class="fa-solid fa-chart-area text-9xl text-ivory"></i>
-                        </div>
-                    </div>
-
-                    <!-- Curriculum Vitae Snapshot -->
-                    <div class="space-y-3 text-xs editorial-mono">
-                        <div class="flex justify-between py-1.5 border-b border-hairline">
-                            <span class="text-muted">소속 학과</span>
-                            <span class="text-ivory font-medium">금융경영학과</span>
-                        </div>
-                        <div class="flex justify-between py-1.5 border-b border-hairline">
-                            <span class="text-muted">전공 영역</span>
-                            <span class="text-ivory font-medium">거시금융 · 경기변동</span>
-                        </div>
-                        <div class="flex justify-between py-1.5 border-b border-hairline">
-                            <span class="text-muted">담당 강좌</span>
-                            <span class="text-ivory font-medium">거시경제 · 재무관리</span>
-                        </div>
-                        <div class="flex justify-between py-1.5 border-b border-hairline">
-                            <span class="text-muted">집중 연구실</span>
-                            <span class="text-ivory font-medium">상경관 5층 교수실</span>
-                        </div>
-                    </div>
-
-                    <a href="classroom.html" class="w-full block text-center py-2.5 bg-paperElevated hover:bg-white hover:text-ink border border-hairlineStrong transition-colors text-xs editorial-mono text-ivory font-medium">
-                        글로벌 투자 경영론 강의실 &rarr;
-                    </a>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- SECTION 02: RESEARCH PILLARS & INTERACTIVE MACROECONOMIC CANVAS -->
-        <section id="research" class="py-16 md:py-24">
-            <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
-                <div>
-                    <span class="editorial-mono text-xs uppercase text-ochre tracking-widest block mb-2">02. Primary Inquiries</span>
-                    <h2 class="serif-heading text-3xl sm:text-4xl md:text-5xl text-ivory">거시 경기변동과 자본 구조의 분석학</h2>
-                </div>
-                <div class="editorial-mono text-xs text-muted max-w-sm text-left md:text-right">
-                    실증 시계열 데이터와 충격반응모형(VAR)을 통한 거시경제 순환 국면 추정
-                </div>
-            </div>
-
-            <!-- Bento Editorial Layout (70 / 30 asymmetric) -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch mb-8">
-                
-                <!-- Main Simulator Card (8 cols) -->
-                <div class="lg:col-span-8 bg-paper border border-hairline p-6 sm:p-8 flex flex-col justify-between">
-                    <div>
-                        <div class="flex items-center justify-between pb-4 border-b border-hairline mb-6 text-xs editorial-mono">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-ochre"></span>
-                                <span class="text-ivory font-medium">MACROECONOMIC WAVE ENGINE</span>
-                            </div>
-                            <span class="text-muted">PARAMETRIC SIMULATION // V.26</span>
-                        </div>
-
-                        <div class="mb-4">
-                            <h3 class="serif-heading text-2xl sm:text-3xl text-ivory mb-2">Business Cycle Dynamics (경기변동 파형)</h3>
-                            <p class="text-sm text-muted leading-relaxed">
-                                통화 공급, 실질 금리 변동성, 외생적 공급 충격이 실물 생산과 자산 가치에 미치는 사이클을 모사합니다. 파동의 국면(확장기, 정점, 수축기, 저점)별 금융 충격 전이 과정을 관측할 수 있습니다.
-                            </p>
-                        </div>
-
-                        <!-- Canvas Visual Area -->
-                        <div class="w-full h-44 sm:h-52 bg-[#090A0D] border border-hairline relative my-6">
-                            <canvas id="tasteCycleCanvas" class="w-full h-full block"></canvas>
-                            <div class="absolute top-3 left-3 text-[10px] editorial-mono text-white/50 bg-[#0E1013]/80 px-2 py-1 border border-hairline">
-                                PHASE: <span id="cyclePhaseName" class="text-ochre font-semibold">EXPANSION</span> | T-VAL: <span id="cycleValue" class="text-ivory">+1.24σ</span>
-                            </div>
-                            <div class="absolute bottom-2 right-3 text-[10px] editorial-mono text-white/40">
-                                4-PHASE HARMONIC DECOMPOSITION
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Interactive Parameter Controls -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-hairline text-xs editorial-mono">
-                        <div>
-                            <span class="block text-muted text-[10px] mb-1">SHOCK VOLATILITY (충격 변동성)</span>
-                            <div class="flex items-center gap-2">
-                                <input type="range" id="volatilitySlider" min="10" max="60" value="32" class="w-full accent-ochre bg-paperElevated h-1">
-                                <span id="volatilityLabel" class="text-ivory w-8 text-right">32%</span>
-                            </div>
-                        </div>
-                        <div>
-                            <span class="block text-muted text-[10px] mb-1">CYCLE FREQUENCY (순환 주기)</span>
-                            <div class="flex items-center gap-2">
-                                <input type="range" id="frequencySlider" min="5" max="30" value="14" class="w-full accent-ochre bg-paperElevated h-1">
-                                <span id="frequencyLabel" class="text-ivory w-8 text-right">14Q</span>
-                            </div>
-                        </div>
-                        <div class="flex items-end justify-start sm:justify-end">
-                            <button id="resetSimBtn" class="px-3 py-1.5 border border-hairline hover:border-ivory text-[11px] text-muted hover:text-ivory transition-colors">
-                                Reset Parameter
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Corporate Finance Side Dossier (4 cols) -->
-                <div class="lg:col-span-4 bg-paper border border-hairline p-6 sm:p-8 flex flex-col justify-between">
-                    <div>
-                        <div class="flex items-center justify-between pb-4 border-b border-hairline mb-6 text-xs editorial-mono">
-                            <span class="text-muted">FOCUS AREA B</span>
-                            <span class="text-ochre">CAPITAL DYNAMICS</span>
-                        </div>
-
-                        <h3 class="serif-heading text-2xl text-ivory mb-3">파이낸스 & 기업 자본구조</h3>
-                        <p class="text-xs text-muted leading-relaxed mb-6">
-                            경기 수축 국면에서 기업의 차입 비용 상승과 유동성 제약이 투자 의사결정에 미치는 비대칭적 효과를 연구합니다.
-                        </p>
-
-                        <!-- Discrete Ledger Rows -->
-                        <div class="space-y-3 editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <div class="text-[10px] text-muted mb-0.5">TOPIC 01</div>
-                                <div class="text-ivory font-medium">Optimal Capital Structure & WACC</div>
-                                <div class="text-[11px] text-muted mt-1">부채 레버리지와 재무적 곤경 비용의 상충 이론 실증</div>
-                            </div>
-
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <div class="text-[10px] text-muted mb-0.5">TOPIC 02</div>
-                                <div class="text-ivory font-medium">Asset Pricing & Factor Risk</div>
-                                <div class="text-[11px] text-muted mt-1">거시 충격 요인을 고려한 다요인(Multi-factor) 자산가격 평가</div>
-                            </div>
-
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <div class="text-[10px] text-muted mb-0.5">TOPIC 03</div>
-                                <div class="text-ivory font-medium">Corporate Liquidity Hedging</div>
-                                <div class="text-[11px] text-muted mt-1">금리 및 환율 변동성 국면에서의 파생상품 헷징 전략</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-6 border-t border-hairline text-[11px] editorial-mono text-muted flex items-center justify-between">
-                        <span>DATASET: ECOS · BOK · FRED</span>
-                        <i class="fa-solid fa-arrow-trend-up text-ochre"></i>
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- SECTION 03: DIALECTIC OF THOUGHT & REFLEX (CLASSICAL & BADMINTON) -->
-        <section id="dialectic" class="py-16 md:py-24">
-            <div class="text-center max-w-2xl mx-auto mb-14">
-                <span class="editorial-mono text-xs uppercase text-ochre tracking-widest block mb-2">03. The Duality of Mind</span>
-                <h2 class="serif-heading text-3xl sm:text-4xl md:text-5xl text-ivory">지적 사색과 육체적 순발력의 변증법</h2>
-                <p class="text-sm text-muted mt-3">
-                    수학적 대위법의 정밀한 클래식 음악, 그리고 찰나의 반응을 요구하는 배드민턴 코트
-                </p>
-            </div>
-
-            <!-- Two Distinct Archival Catalog Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-                
-                <!-- Card A: Classical Music -->
-                <div class="bg-paper border border-hairline p-7 sm:p-9 flex flex-col justify-between relative overflow-hidden group">
-                    <div class="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-2xl pointer-events-none"></div>
-
-                    <div>
-                        <div class="flex items-center justify-between pb-4 border-b border-hairline mb-6 text-xs editorial-mono">
-                            <span class="text-muted tracking-wider">CATALOGUE A // INTELLECTION</span>
-                            <span class="text-ochre">CLASSICAL COUNTERPOINT</span>
-                        </div>
-
-                        <div class="serif-heading text-3xl sm:text-4xl text-ivory mb-2">
-                            바흐의 건축적 조화와<br><i class="font-normal">말러의 장엄한 서사</i>
-                        </div>
-
-                        <p class="text-sm text-muted leading-relaxed mb-6">
-                            푸가(Fugue)의 엄격한 성부 구성과 대위법적 논리는 금융 시장의 복잡한 연계 방정식을 해체할 때 최적의 명징함을 제공합니다. 규칙 속에서 발견되는 무한한 자유는 연구의 가장 깊은 원천입니다.
-                        </p>
-
-                        <!-- Catalog of Discography -->
-                        <div class="space-y-2.5 editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline flex items-center justify-between">
-                                <div>
-                                    <span class="text-ivory font-medium">J.S. Bach: The Art of Fugue, BWV 1080</span>
-                                    <span class="block text-[11px] text-muted">Contrapunctus I-IV · Pierre-Laurent Aimard</span>
-                                </div>
-                                <span class="text-[10px] text-ochre border border-ochre/30 px-1.5 py-0.5">대위법</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline flex items-center justify-between">
-                                <div>
-                                    <span class="text-ivory font-medium">L.v. Beethoven: Symphony No. 3 in E♭ Major</span>
-                                    <span class="block text-[11px] text-muted">Op. 55 'Eroica' · 거시적 긴장감의 전개</span>
-                                </div>
-                                <span class="text-[10px] text-muted border border-hairline px-1.5 py-0.5">구조미</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline flex items-center justify-between">
-                                <div>
-                                    <span class="text-ivory font-medium">G. Mahler: Symphony No. 2 'Resurrection'</span>
-                                    <span class="block text-[11px] text-muted">다차원적 다이내믹스와 카타르시스</span>
-                                </div>
-                                <span class="text-[10px] text-muted border border-hairline px-1.5 py-0.5">서사</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-8 pt-4 border-t border-hairline text-xs editorial-mono text-muted flex items-center justify-between">
-                        <span>"음악은 감각화된 거시 질서다."</span>
-                        <i class="fa-solid fa-compact-disc text-ochre"></i>
-                    </div>
-                </div>
-
-                <!-- Card B: Badminton -->
-                <div class="bg-paper border border-hairline p-7 sm:p-9 flex flex-col justify-between relative overflow-hidden group">
-                    <div class="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none"></div>
-
-                    <div>
-                        <div class="flex items-center justify-between pb-4 border-b border-hairline mb-6 text-xs editorial-mono">
-                            <span class="text-muted tracking-wider">CATALOGUE B // KINETIC REFLEX</span>
-                            <span class="text-racingGreen">TACTICAL BADMINTON</span>
-                        </div>
-
-                        <div class="serif-heading text-3xl sm:text-4xl text-ivory mb-2">
-                            코트 위의 가속도와<br><i class="font-normal">찰나의 전술적 판단</i>
-                        </div>
-
-                        <p class="text-sm text-muted leading-relaxed mb-6">
-                            시속 300km를 상회하는 셔틀콕의 궤적 속에서 상대의 빈틈을 포착하는 0.1초의 결정력. 기민한 풋워크와 스매시는 연구실 책상 위에서 침전되기 쉬운 에너지를 가장 직접적이고 역동적으로 정화합니다.
-                        </p>
-
-                        <!-- Tactical Matrix -->
-                        <div class="space-y-2.5 editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline flex items-center justify-between">
-                                <div>
-                                    <span class="text-ivory font-medium">Forecourt Net Drop & Hairpin</span>
-                                    <span class="block text-[11px] text-muted">섬세한 감각 제어와 상대 무게중심 무너뜨리기</span>
-                                </div>
-                                <span class="text-[10px] text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5">정밀 제어</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline flex items-center justify-between">
-                                <div>
-                                    <span class="text-ivory font-medium">Rearcourt Jump Smash & Steep Angle</span>
-                                    <span class="block text-[11px] text-muted">체중 이동을 동반한 순간적 파워 전달</span>
-                                </div>
-                                <span class="text-[10px] text-muted border border-hairline px-1.5 py-0.5">가속도</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline flex items-center justify-between">
-                                <div>
-                                    <span class="text-ivory font-medium">6-Corner Split Step Footwork</span>
-                                    <span class="block text-[11px] text-muted">민첩한 포지셔닝과 균형 복원 메커니즘</span>
-                                </div>
-                                <span class="text-[10px] text-muted border border-hairline px-1.5 py-0.5">균형</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-8 pt-4 border-t border-hairline text-xs editorial-mono text-muted flex items-center justify-between">
-                        <span>"속도 속에서 평정심을 유지하는 훈련."</span>
-                        <i class="fa-solid fa-feather-pointed text-emerald-400"></i>
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-        <!-- SECTION 04: PEDAGOGY & CURRICULUM SYLLABUS -->
-        <section id="curriculum" class="py-16 md:py-24">
-            <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
-                <div>
-                    <span class="editorial-mono text-xs uppercase text-ochre tracking-widest block mb-2">04. Academic Curriculum</span>
-                    <h2 class="serif-heading text-3xl sm:text-4xl md:text-5xl text-ivory">강의 및 학문적 전달체계</h2>
-                </div>
-                <div class="editorial-mono text-xs text-muted">
-                    동의대학교 상경대학 금융경영학과 정규 교과목 아카이브
-                </div>
-            </div>
-
-            <!-- Archival Ledger Tabs -->
-            <div class="border border-hairline bg-paper">
-                <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-hairline editorial-mono text-xs">
-                    <button class="syllabus-tab active py-3.5 px-4 text-left border-r border-hairline bg-paperElevated text-ivory font-medium" data-target="syl-macro">
-                        [01] 거시경제분석
-                    </button>
-                    <button class="syllabus-tab py-3.5 px-4 text-left border-r border-hairline text-muted hover:text-ivory transition-colors" data-target="syl-corp">
-                        [02] 재무관리
-                    </button>
-                    <button class="syllabus-tab py-3.5 px-4 text-left border-r border-hairline text-muted hover:text-ivory transition-colors" data-target="syl-markets">
-                        [03] 금융시장론
-                    </button>
-                    <button class="syllabus-tab py-3.5 px-4 text-left text-muted hover:text-ivory transition-colors" data-target="syl-invest">
-                        [04] 투자론
-                    </button>
-                </div>
-
-                <!-- Tab Panes -->
-                <div class="p-6 sm:p-10" id="syllabusContent">
-                    <!-- Syl 01: Macro -->
-                    <div id="syl-macro" class="syllabus-pane space-y-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-                            <div>
-                                <span class="editorial-mono text-xs text-ochre block mb-1">MAJOR CORE · 3 CREDITS</span>
-                                <h3 class="serif-heading text-2xl sm:text-3xl text-ivory">거시경제분석 (Macroeconomic Dynamics & Cycle Analysis)</h3>
-                            </div>
-                            <span class="editorial-mono text-xs text-muted">CODE: DEU-FIN301</span>
-                        </div>
-                        <p class="text-sm text-muted leading-relaxed max-w-3xl">
-                            현대 거시경제학의 총량 변수(국민소득, 물가, 환율, 고용)가 실물 및 금융 시장에서 상호 작용하는 메커니즘을 학습합니다. 중앙은행의 통화정책 충격과 재정 정책의 승수효과, 그리고 경기 사이클(Business Cycles)의 주기를 실증 데이터로 검증합니다.
-                        </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-hairline editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC A</span>
-                                <span class="text-ivory">IS-LM-BP 모형 및 개방경제 거시 균형</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC B</span>
-                                <span class="text-ivory">동태적 확률 일반균형(DSGE) 및 VAR 충격 분석</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">DELIVERABLES</span>
-                                <span class="text-ivory">경기 진단 리포트 및 파이썬 시계열 분석</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Syl 02: Corp -->
-                    <div id="syl-corp" class="syllabus-pane hidden space-y-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-                            <div>
-                                <span class="editorial-mono text-xs text-ochre block mb-1">MAJOR REQUIREMENT · 3 CREDITS</span>
-                                <h3 class="serif-heading text-2xl sm:text-3xl text-ivory">재무관리 (Corporate Finance & Valuation)</h3>
-                            </div>
-                            <span class="editorial-mono text-xs text-muted">CODE: DEU-FIN201</span>
-                        </div>
-                        <p class="text-sm text-muted leading-relaxed max-w-3xl">
-                            기업의 본질 가치 극대화를 위한 자본 배분 및 조달 이론을 다룹니다. 가중평균자본비용(WACC) 산출, 순현재가치(NPV) 및 내부수익률(IRR) 평가법, 모딜리아니-밀러(MM) 정리부터 현대 자본구조론까지 체계적으로 다룹니다.
-                        </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-hairline editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC A</span>
-                                <span class="text-ivory">DCF 현금흐름 할인모형과 기업가치 산출</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC B</span>
-                                <span class="text-ivory">최적 배당정책 및 자사주 매입의 신호효과</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">DELIVERABLES</span>
-                                <span class="text-ivory">상장기업 실제 재무제표 엑셀 모델링 실습</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Syl 03: Markets -->
-                    <div id="syl-markets" class="syllabus-pane hidden space-y-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-                            <div>
-                                <span class="editorial-mono text-xs text-ochre block mb-1">MAJOR ELECTIVE · 3 CREDITS</span>
-                                <h3 class="serif-heading text-2xl sm:text-3xl text-ivory">금융시장론 (Money, Banking & Financial Institutions)</h3>
-                            </div>
-                            <span class="editorial-mono text-xs text-muted">CODE: DEU-FIN305</span>
-                        </div>
-                        <p class="text-sm text-muted leading-relaxed max-w-3xl">
-                            단기금융시장, 채권시장, 외환시장의 작동원리와 은행을 비롯한 금융중개기관의 리스크 관리 구조를 분석합니다. 금리 기간구조와 글로벌 유동성 위기 발생 메커니즘을 심층 조명합니다.
-                        </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-hairline editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC A</span>
-                                <span class="text-ivory">수익률 곡선(Yield Curve)의 역전과 경기예측</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC B</span>
-                                <span class="text-ivory">외환 포워드, 스왑 및 국제 유동성 리스크</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">DELIVERABLES</span>
-                                <span class="text-ivory">중앙은행 통화정책회의(FOMC/금통위) 모의 분석</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Syl 04: Invest -->
-                    <div id="syl-invest" class="syllabus-pane hidden space-y-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
-                            <div>
-                                <span class="editorial-mono text-xs text-ochre block mb-1">ADVANCED SEMINAR · 3 CREDITS</span>
-                                <h3 class="serif-heading text-2xl sm:text-3xl text-ivory">투자론 (Asset Pricing & Modern Portfolio Theory)</h3>
-                            </div>
-                            <span class="editorial-mono text-xs text-muted">CODE: DEU-FIN402</span>
-                        </div>
-                        <p class="text-sm text-muted leading-relaxed max-w-3xl">
-                            마코위츠의 평균-분산 최적화, 자본자산가격결정모형(CAPM), 그리고 파마-프렌치 다요인 모형을 학습합니다. 포트폴리오의 샤프지수, 정보비율 및 파생상품을 활용한 테일 리스크 방어 전략을 다룹니다.
-                        </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-hairline editorial-mono text-xs">
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC A</span>
-                                <span class="text-ivory">효율적 투자선(Efficient Frontier) 산출</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">KEY TOPIC B</span>
-                                <span class="text-ivory">옵션 델타 헷징 및 포트폴리오 VaR 측정</span>
-                            </div>
-                            <div class="p-3 bg-paperElevated border border-hairline">
-                                <span class="text-white/40 block text-[10px] mb-1">DELIVERABLES</span>
-                                <span class="text-ivory">실제 펀드 자산배분 알고리즘 백테스팅</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- SECTION 05: 글로벌 투자 경영론 강의계획서 -->
-        <section id="global-investment" class="py-16 md:py-24">
-            <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-                <div>
-                    <span class="editorial-mono text-xs uppercase text-ochre tracking-widest block mb-2">05. Course Syllabus</span>
-                    <h2 class="serif-heading text-3xl sm:text-4xl md:text-5xl text-ivory">글로벌 투자 경영론</h2>
-                    <p class="text-sm text-muted mt-3">2학기 · 3학점 · 이론 · 담당 김태완</p>
-                </div>
-                <a href="classroom.html" class="inline-block text-center px-6 py-3 bg-ivory text-ink hover:bg-white font-medium transition-colors">강의실 들어가기 &rarr;</a>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-                <div class="lg:col-span-5 space-y-10">
-                    <div>
-                        <h3 class="serif-heading text-2xl text-ivory mb-3">교과목 개요</h3>
-                        <p class="text-sm text-muted leading-relaxed">본 강의에서는 국제경제사회에서 국제금융의 중요성, 국제금융환경, 환율의 기초개념, 환율과 경제변수들 간의 관계, 환율결정이론, 국제수지 이론 및 정책, 환율제도, 국제금융기구(과거, 현재, 미래) 및 국제금융시장에 대해 강의하고 연구한다.</p>
-                    </div>
-                    <div>
-                        <h3 class="serif-heading text-2xl text-ivory mb-3">교육목표</h3>
-                        <p class="text-sm text-muted leading-relaxed">국제경제에서 이루어지는 자금이동과 관련된 경제현상인 국제금융 및 국제금융시장의 제반 현상을 이론적으로 고찰하고, 이를 바탕으로 실질적인 세계경제 문제와 연관시켜 분석한다.</p>
-                    </div>
-                    <div>
-                        <h3 class="serif-heading text-2xl text-ivory mb-3">수업 안내</h3>
-                        <dl class="p-5 bg-paper border border-hairline text-sm space-y-3">
-                            <div class="flex justify-between gap-4"><dt class="text-muted">강의 시간</dt><dd class="text-ivory">추후 안내</dd></div>
-                            <div class="flex justify-between gap-4"><dt class="text-muted">강의실</dt><dd class="text-ivory">추후 안내</dd></div>
-                            <div class="flex justify-between gap-4"><dt class="text-muted">교과목번호</dt><dd class="text-ivory">추후 안내</dd></div>
-                        </dl>
-                    </div>
-                    <div>
-                        <h3 class="serif-heading text-2xl text-ivory mb-3">PPT 주제 예시</h3>
-                        <ol class="list-decimal pl-5 text-sm text-muted leading-relaxed space-y-1">
-                            <li>J-Curve</li>
-                            <li>미국 콜금리 인하가 한국 금융시장과 경제에 미치는 영향</li>
-                            <li>1997년 아시아 금융위기의 원인과 전개, 극복을 위한 경제정책</li>
-                            <li>1980년대 초 멕시코 외채문제의 원인과 전개, 해결책</li>
-                            <li>유로통화시장 분석</li>
-                        </ol>
-                    </div>
-                </div>
-
-                <div class="lg:col-span-7 min-w-0">
-                    <h3 class="serif-heading text-2xl text-ivory mb-3">평가 방법</h3>
-                    <dl class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3">
-                        <div class="p-4 bg-paper border border-hairline">
-                            <dt class="text-xs text-muted mb-1">출석</dt>
-                            <dd class="serif-heading text-3xl text-ivory" data-weight="attendance">10%</dd>
-                        </div>
-                        <div class="p-4 bg-paper border border-hairline">
-                            <dt class="text-xs text-muted mb-1">퀴즈</dt>
-                            <dd class="serif-heading text-3xl text-ivory" data-weight="quiz">5%</dd>
-                        </div>
-                        <div class="p-4 bg-paper border border-hairline">
-                            <dt class="text-xs text-muted mb-1">PPT</dt>
-                            <dd class="serif-heading text-3xl text-ivory" data-weight="ppt">5%</dd>
-                        </div>
-                        <div class="p-4 bg-paper border border-hairline">
-                            <dt class="text-xs text-muted mb-1">중간고사</dt>
-                            <dd class="serif-heading text-3xl text-ivory" data-weight="midterm">40%</dd>
-                        </div>
-                        <div class="p-4 bg-paper border border-hairline">
-                            <dt class="text-xs text-muted mb-1">기말고사</dt>
-                            <dd class="serif-heading text-3xl text-ivory" data-weight="final">40%</dd>
-                        </div>
-                    </dl>
-                    <p class="text-xs text-muted leading-relaxed mb-10">성적 분포: A 25% 이하, B 40% 이하, C~F 35% 이하. 수강 정정 기간 이후 수강 인원에 따라 비율이 바뀔 수 있으며, "A 100% 이하"인 경우 절대평가를 적용합니다.</p>
-
-                    <h3 class="serif-heading text-2xl text-ivory mb-3">주차별 학습내용</h3>
-                    <table class="w-full bg-paper border border-hairline text-sm">
-                        <thead class="sr-only"><tr><th scope="col">주차</th><th scope="col">강의내용</th></tr></thead>
-                        <tbody>
-                            <tr data-week="1" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">1주차</th>
-                                <td class="py-3 px-4 text-ivory">국제수지와 환율</td>
-                            </tr>
-                            <tr data-week="2" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">2주차</th>
-                                <td class="py-3 px-4 text-ivory">국민소득과 국제수지</td>
-                            </tr>
-                            <tr data-week="3" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">3주차</th>
-                                <td class="py-3 px-4 text-ivory">통화량, 국제수지 및 물가수준</td>
-                            </tr>
-                            <tr data-week="4" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">4주차</th>
-                                <td class="py-3 px-4 text-ivory">환율변화와 개방경제</td>
-                            </tr>
-                            <tr data-week="5" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">5주차</th>
-                                <td class="py-3 px-4 text-ivory">자본이동과 국제금융시장</td>
-                            </tr>
-                            <tr data-week="6" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">6주차</th>
-                                <td class="py-3 px-4 text-ivory">파생금융상품</td>
-                            </tr>
-                            <tr data-week="7" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">7주차</th>
-                                <td class="py-3 px-4 text-ivory">국제자본이동과 경제정책효과 분석</td>
-                            </tr>
-                            <tr data-week="8" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">8주차</th>
-                                <td class="py-3 px-4 text-ivory">변동환율제도하에서의 경제정책의 국제전파와 경제협력</td>
-                            </tr>
-                            <tr data-week="9" class="border-b border-hairline bg-paperElevated">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">9주차</th>
-                                <td class="py-3 px-4 text-ivory font-semibold">중간고사</td>
-                            </tr>
-                            <tr data-week="10" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">10주차</th>
-                                <td class="py-3 px-4 text-ivory">자산시장접근 환율결정유형</td>
-                            </tr>
-                            <tr data-week="11" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">11주차</th>
-                                <td class="py-3 px-4 text-ivory">환율예측과 포트폴리오의 국제화</td>
-                            </tr>
-                            <tr data-week="12" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">12주차</th>
-                                <td class="py-3 px-4 text-ivory">환율제도분석과 자본자유화</td>
-                            </tr>
-                            <tr data-week="13" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">13주차</th>
-                                <td class="py-3 px-4 text-ivory">국제통화제도의 변천과 국제유동성</td>
-                            </tr>
-                            <tr data-week="14" class="border-b border-hairline">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">14주차</th>
-                                <td class="py-3 px-4 text-ivory">외환위기</td>
-                            </tr>
-                            <tr data-week="15" class="border-b border-hairline bg-paperElevated">
-                                <th scope="row" class="py-3 px-4 text-left whitespace-nowrap font-normal editorial-mono text-xs text-ochre">15주차</th>
-                                <td class="py-3 px-4 text-ivory font-semibold">기말고사</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <details class="mt-8 p-5 bg-paper border border-hairline text-sm">
-                        <summary class="cursor-pointer text-ivory">장애학생 학습지원</summary>
-                        <ul class="list-disc pl-5 mt-4 text-muted leading-relaxed space-y-1">
-                            <li>청각장애: 앞자리 지정석, 강의자료 파일 제공(가능한 과목), 긴급 전달사항 메모 안내</li>
-                            <li>지체장애: 시험시간 연장 등</li>
-                            <li>뇌병변장애: 시험시간 연장, 강의자료 파일 제공(가능한 과목) 등</li>
-                            <li>시각장애: 시험지 확대 복사 제공 등</li>
-                            <li>그 밖에 필요한 사항은 최대한 지원합니다. 문의: 장애학생지원센터 890-1956, 학사지원팀 890-3048</li>
-                        </ul>
-                    </details>
-                </div>
-            </div>
-        </section>
-
-        <!-- SECTION 06: CONTACT -->
-        <section id="contact" class="py-16 md:py-24">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-                
-                <div class="lg:col-span-5 space-y-6">
-                    <span class="editorial-mono text-xs uppercase text-ochre tracking-widest block mb-2">06. Contact</span>
-                    <h2 class="serif-heading text-3xl sm:text-4xl text-ivory">연구실 면담 안내</h2>
-                    
-                    <p class="text-sm text-muted leading-relaxed">
-                        금융경영학과 학생 지도, 진로 및 대학원 진학 상담, 그리고 거시금융 및 기업 재무 관련 산학·학술 연구 협력은 아래 연락처로 문의해 주세요.
-                    </p>
-
-                    <div class="p-5 bg-paper border border-hairline space-y-3.5 editorial-mono text-xs">
-                        <div class="flex items-start justify-between">
-                            <span class="text-muted">LOCATION</span>
-                            <span class="text-ivory text-right">부산광역시 부산진구 엄광로 176<br>동의대학교 상경관 김태완 교수연구실</span>
-                        </div>
-                        <div class="flex items-center justify-between border-t border-hairline pt-3">
-                            <span class="text-muted">OFFICE HOURS</span>
-                            <span class="text-ochre">화 / 목 14:00 - 16:30 (예약제)</span>
-                        </div>
-                        <div class="flex items-center justify-between border-t border-hairline pt-3">
-                            <span class="text-muted">DEPARTMENT DIRECT</span>
-                            <span class="text-ivory">금융경영학과 행정실 연계</span>
-                        </div>
-                        <div class="flex items-center justify-between border-t border-hairline pt-3">
-                            <span class="text-muted">PRIMARY DISPATCH</span>
-                            <span class="text-ivory">deu_finance@deu.ac.kr</span>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-    </main>
-
-    <!-- ARCHIVAL COLOPHON FOOTER -->
-    <footer class="border-t border-hairline bg-[#0A0B0D] py-12 text-xs editorial-mono text-muted">
-        <div class="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div>
-                <div class="text-ivory font-medium">동의대학교 상경대학 금융경영학과 교수 김태완</div>
-                <div class="text-white/40 text-[11px] mt-1">DEPARTMENT OF FINANCIAL MANAGEMENT, DONG-EUI UNIVERSITY</div>
-            </div>
-            
-            <div class="flex flex-col sm:items-end text-[11px] text-white/40">
-                <span>TASTE-SKILL EDITORIAL SPECIFICATION // 2026</span>
-                <span class="mt-0.5">ARCHIVED WITH DIGNITY & RESTRAINT</span>
-            </div>
+  <!-- 02 글로벌 투자 경영론: 학생들의 주 관심 -->
+  <section id="global-investment" class="course" aria-labelledby="course-title">
+    <div class="wrap">
+      <div class="course-head">
+        <div>
+          <p class="eyebrow">02 수강생 안내</p>
+          <h2 id="course-title">글로벌 투자 경영론</h2>
+          <p>2학기 · 3학점 · 이론 · 담당 김태완</p>
         </div>
-    </footer>
+        <a class="btn is-big" href="classroom.html">강의실 들어가기 &rarr;</a>
+      </div>
+      <ul class="features" aria-label="강의실에서 할 수 있는 일">
+          <li><strong>퀴즈</strong>응시하고 마감 후 문제별 결과 확인</li>
+          <li><strong>PPT 제출</strong>파일 올리고 제출 내역 확인</li>
+          <li><strong>중간</strong>중간고사 점수</li>
+          <li><strong>기말</strong>기말고사 점수</li>
+          <li><strong>출석</strong>출석 점수</li>
+          <li><strong>내 점수</strong>비율대로 합친 총점</li>
+      </ul>
 
-    <!-- INTERACTIVE SCHOLARLY SIMULATION LOGIC -->
-    <script>
-        // 1. Taste-Skill Vector Business Cycle Canvas
-        const canvas = document.getElementById('tasteCycleCanvas');
-        const ctx = canvas.getContext('2d');
-        const cyclePhaseName = document.getElementById('cyclePhaseName');
-        const cycleValue = document.getElementById('cycleValue');
+      <div class="course-body">
+        <div>
+          <div class="panel">
+            <h3>평가 방법</h3>
+            <dl class="weights">
+              <div><dt>출석</dt><dd data-weight="attendance">10%</dd></div>
+              <div><dt>퀴즈</dt><dd data-weight="quiz">5%</dd></div>
+              <div><dt>PPT</dt><dd data-weight="ppt">5%</dd></div>
+              <div class="is-big"><dt>중간고사</dt><dd data-weight="midterm">40%</dd></div>
+              <div class="is-big"><dt>기말고사</dt><dd data-weight="final">40%</dd></div>
+            </dl>
+            <p class="small">성적 분포: A 25% 이하, B 40% 이하, C~F 35% 이하. 수강 정정 기간 이후 수강 인원에 따라 비율이 바뀔 수 있으며, "A 100% 이하"인 경우 절대평가를 적용합니다.</p>
+          </div>
+          <div class="panel">
+            <h3>수업 안내</h3>
+            <dl class="info">
+              <div><dt>강의 시간</dt><dd>추후 안내</dd></div>
+              <div><dt>강의실</dt><dd>추후 안내</dd></div>
+              <div><dt>교과목번호</dt><dd>추후 안내</dd></div>
+            </dl>
+          </div>
+          <div class="panel">
+            <h3>교과목 개요</h3>
+            <p>본 강의에서는 국제경제사회에서 국제금융의 중요성, 국제금융환경, 환율의 기초개념, 환율과 경제변수들 간의 관계, 환율결정이론, 국제수지 이론 및 정책, 환율제도, 국제금융기구(과거, 현재, 미래) 및 국제금융시장에 대해 강의하고 연구한다.</p>
+          </div>
+          <div class="panel">
+            <h3>교육목표</h3>
+            <p>국제경제에서 이루어지는 자금이동과 관련된 경제현상인 국제금융 및 국제금융시장의 제반 현상을 이론적으로 고찰하고, 이를 바탕으로 실질적인 세계경제 문제와 연관시켜 분석한다.</p>
+          </div>
+          <div class="panel">
+            <h3>PPT 주제 예시</h3>
+            <ol>
+              <li>J-Curve</li>
+              <li>미국 콜금리 인하가 한국 금융시장과 경제에 미치는 영향</li>
+              <li>1997년 아시아 금융위기의 원인과 전개, 극복을 위한 경제정책</li>
+              <li>1980년대 초 멕시코 외채문제의 원인과 전개, 해결책</li>
+              <li>유로통화시장 분석</li>
+            </ol>
+          </div>
+        </div>
 
-        const volSlider = document.getElementById('volatilitySlider');
-        const volLabel = document.getElementById('volatilityLabel');
-        const freqSlider = document.getElementById('frequencySlider');
-        const freqLabel = document.getElementById('frequencyLabel');
-        const resetBtn = document.getElementById('resetSimBtn');
+        <div>
+          <div class="panel">
+            <h3>주차별 학습내용</h3>
+            <table class="weeks">
+              <thead class="sr-only"><tr><th scope="col">주차</th><th scope="col">강의내용</th></tr></thead>
+              <tbody>
+                <tr data-week="1"><th scope="row">1주차</th><td>국제수지와 환율</td></tr>
+                <tr data-week="2"><th scope="row">2주차</th><td>국민소득과 국제수지</td></tr>
+                <tr data-week="3"><th scope="row">3주차</th><td>통화량, 국제수지 및 물가수준</td></tr>
+                <tr data-week="4"><th scope="row">4주차</th><td>환율변화와 개방경제</td></tr>
+                <tr data-week="5"><th scope="row">5주차</th><td>자본이동과 국제금융시장</td></tr>
+                <tr data-week="6"><th scope="row">6주차</th><td>파생금융상품</td></tr>
+                <tr data-week="7"><th scope="row">7주차</th><td>국제자본이동과 경제정책효과 분석</td></tr>
+                <tr data-week="8"><th scope="row">8주차</th><td>변동환율제도하에서의 경제정책의 국제전파와 경제협력</td></tr>
+                <tr data-week="9" class="is-exam"><th scope="row">9주차</th><td>중간고사</td></tr>
+                <tr data-week="10"><th scope="row">10주차</th><td>자산시장접근 환율결정유형</td></tr>
+                <tr data-week="11"><th scope="row">11주차</th><td>환율예측과 포트폴리오의 국제화</td></tr>
+                <tr data-week="12"><th scope="row">12주차</th><td>환율제도분석과 자본자유화</td></tr>
+                <tr data-week="13"><th scope="row">13주차</th><td>국제통화제도의 변천과 국제유동성</td></tr>
+                <tr data-week="14"><th scope="row">14주차</th><td>외환위기</td></tr>
+                <tr data-week="15" class="is-exam"><th scope="row">15주차</th><td>기말고사</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <details>
+              <summary>장애학생 학습지원</summary>
+              <ul>
+                <li>청각장애: 앞자리 지정석, 강의자료 파일 제공(가능한 과목), 긴급 전달사항 메모 안내</li>
+                <li>지체장애: 시험시간 연장 등</li>
+                <li>뇌병변장애: 시험시간 연장, 강의자료 파일 제공(가능한 과목) 등</li>
+                <li>시각장애: 시험지 확대 복사 제공 등</li>
+                <li>그 밖에 필요한 사항은 최대한 지원합니다. 문의: 장애학생지원센터 890-1956, 학사지원팀 890-3048</li>
+              </ul>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-        let simTime = 0;
-        let volatility = 32;
-        let frequency = 14;
+  <!-- 03 연락처 -->
+  <section id="contact" class="contact" aria-labelledby="contact-title">
+    <div class="wrap">
+      <p class="eyebrow">03 연락처</p>
+      <h2 id="contact-title">연구실 면담 안내</h2>
+      <dl class="contact-card">
+        <div><dt>위치</dt><dd>부산광역시 부산진구 엄광로 176<br>동의대학교 상경관 김태완 교수연구실</dd></div>
+        <div><dt>면담 시간</dt><dd>화 / 목 14:00–16:30 (예약제)</dd></div>
+        <div><dt>학과</dt><dd>금융경영학과 행정실 연계</dd></div>
+        <div><dt>이메일</dt><dd>deu_finance@deu.ac.kr</dd></div>
+      </dl>
+    </div>
+  </section>
+</main>
 
-        function setCanvasSize() {
-            if (!canvas.parentElement) return;
-            canvas.width = canvas.parentElement.clientWidth * window.devicePixelRatio;
-            canvas.height = canvas.parentElement.clientHeight * window.devicePixelRatio;
-            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-        }
-        window.addEventListener('resize', setCanvasSize);
-        setCanvasSize();
-
-        volSlider.addEventListener('input', (e) => {
-            volatility = Number(e.target.value);
-            volLabel.textContent = volatility + '%';
-        });
-
-        freqSlider.addEventListener('input', (e) => {
-            frequency = Number(e.target.value);
-            freqLabel.textContent = frequency + 'Q';
-        });
-
-        resetBtn.addEventListener('click', () => {
-            volSlider.value = 32;
-            freqSlider.value = 14;
-            volatility = 32;
-            frequency = 14;
-            volLabel.textContent = '32%';
-            freqLabel.textContent = '14Q';
-        });
-
-        const phases = [
-            { name: "EXPANSION (확장기)", color: "#10B981" },
-            { name: "PEAK INFLECTION (정점)", color: "#D97706" },
-            { name: "CONTRACTION (수축기)", color: "#EF4444" },
-            { name: "TROUGH RECOVERY (저점 회복)", color: "#3B82F6" }
-        ];
-
-        function renderCycleWave() {
-            const width = canvas.width / window.devicePixelRatio;
-            const height = canvas.height / window.devicePixelRatio;
-            const midY = height / 2;
-
-            ctx.clearRect(0, 0, width, height);
-
-            // Subtle Architectural grid
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-            ctx.lineWidth = 1;
-            const gridCols = 8;
-            for (let i = 1; i < gridCols; i++) {
-                const gx = (width / gridCols) * i;
-                ctx.beginPath();
-                ctx.moveTo(gx, 0);
-                ctx.lineTo(gx, height);
-                ctx.stroke();
-            }
-
-            // Zero axis benchmark
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
-            ctx.beginPath();
-            ctx.setLineDash([4, 4]);
-            ctx.moveTo(0, midY);
-            ctx.lineTo(width, midY);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Draw Harmonic Cycle Line
-            ctx.beginPath();
-            ctx.lineWidth = 1.75;
-            ctx.strokeStyle = "#EDECE8";
-
-            const freqFactor = (frequency / 10) * 0.015;
-            const amp = (volatility / 100) * (height * 0.38);
-
-            for (let x = 0; x <= width; x++) {
-                const theta = (x * freqFactor) + simTime;
-                // Harmonic synthesis: Macro trend sine + fiscal/monetary counter-wave
-                const y = midY - (Math.sin(theta) * amp + Math.sin(theta * 0.5) * (amp * 0.25));
-                if (x === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            }
-            ctx.stroke();
-
-            // Active tracking focal point
-            const focalX = width * 0.65;
-            const focalTheta = (focalX * freqFactor) + simTime;
-            const focalY = midY - (Math.sin(focalTheta) * amp + Math.sin(focalTheta * 0.5) * (amp * 0.25));
-
-            // Focal vector ring
-            ctx.beginPath();
-            ctx.arc(focalX, focalY, 4, 0, Math.PI * 2);
-            ctx.fillStyle = "#D97706";
-            ctx.fill();
-
-            ctx.beginPath();
-            ctx.arc(focalX, focalY, 8, 0, Math.PI * 2);
-            ctx.strokeStyle = "rgba(217, 119, 6, 0.4)";
-            ctx.stroke();
-
-            // Calculate current phase
-            const normalizedSine = Math.sin(focalTheta);
-            const cosine = Math.cos(focalTheta);
-            let pIdx = 0;
-
-            if (cosine > 0 && normalizedSine >= 0) pIdx = 0; // Expansion
-            else if (cosine <= 0 && normalizedSine > 0) pIdx = 1; // Peak
-            else if (cosine < 0 && normalizedSine <= 0) pIdx = 2; // Contraction
-            else pIdx = 3; // Trough recovery
-
-            cyclePhaseName.textContent = phases[pIdx].name;
-            cyclePhaseName.style.color = phases[pIdx].color;
-            const valSigma = ((midY - focalY) / (height * 0.38)).toFixed(2);
-            cycleValue.textContent = (valSigma >= 0 ? "+" : "") + valSigma + "σ";
-
-            simTime += 0.02;
-            requestAnimationFrame(renderCycleWave);
-        }
-        renderCycleWave();
-
-        // 2. Syllabus Ledger Tabs
-        const syllabusTabs = document.querySelectorAll('.syllabus-tab');
-        const panes = document.querySelectorAll('.syllabus-pane');
-
-        syllabusTabs.forEach(tab => {
-            tab.addEventListener('click', () => {
-                const targetId = tab.getAttribute('data-target');
-
-                syllabusTabs.forEach(t => {
-                    t.classList.remove('active', 'bg-paperElevated', 'text-ivory');
-                    t.classList.add('text-muted');
-                });
-                tab.classList.add('active', 'bg-paperElevated', 'text-ivory');
-                tab.classList.remove('text-muted');
-
-                panes.forEach(pane => {
-                    if (pane.id === targetId) {
-                        pane.classList.remove('hidden');
-                    } else {
-                        pane.classList.add('hidden');
-                    }
-                });
-            });
-        });
-
-    </script>
+<footer class="site-footer">
+  <div class="wrap">동의대학교 상경대학 금융경영학과 교수 김태완 · 공식 성적은 학교 시스템을 따릅니다.</div>
+</footer>
 </body>
 </html>
