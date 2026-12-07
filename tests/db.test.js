@@ -367,7 +367,7 @@ test('권한: 표는 모두 닫고, 서버용 함수만 service_role 에 연다'
       has_function_privilege('service_role', p.oid, 'execute') as svc
     from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)`)).rows;
   assert.deepEqual(fns.filter((f) => f.svc).map((f) => f.proname).sort(),
-    ['add_student', 'complete_ppt', 'get_my_ppt', 'get_my_quizzes', 'get_my_scores', 'mark_ppt_deleted', 'prepare_ppt', 'submit_quiz']);
+    ['add_student', 'complete_ppt', 'get_my_ppt', 'get_my_quizzes', 'get_my_scores', 'import_scores', 'mark_ppt_deleted', 'prepare_ppt', 'submit_quiz']);
   for (const f of fns) {
     assert.equal(f.anon || f.auth, false, f.sig);
     assert.ok((f.proconfig || []).some((c) => /^search_path=("")?$/.test(c)), f.sig);

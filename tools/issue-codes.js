@@ -22,14 +22,19 @@ function assertOutside(file) {
   const dir = fs.realpathSync.native(path.dirname(path.resolve(file)));
   const rel = path.relative(ROOT, dir);
   if (rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))) {
-    throw new Error('명단과 결과 파일은 프로젝트 밖의 폴더에 두어야 합니다 (GitHub 에 올라가는 것을 막기 위함).');
+    throw new Error('명단·점수 파일과 결과 파일은 프로젝트 밖의 폴더에 두어야 합니다 (GitHub 에 올라가는 것을 막기 위함).');
   }
 }
 
-function parseRoster(buffer) {
+// UTF-8 이 아니면 한글 엑셀의 CP949(euc-kr)로 읽습니다.
+function decodeCsv(buffer) {
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch { text = new TextDecoder('euc-kr', { fatal: true }).decode(buffer); }
-  const rows = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim())
+  return text.replace(/^﻿/, '');
+}
+
+function parseRoster(buffer) {
+  const rows = decodeCsv(buffer).split(/\r?\n/).filter((l) => l.trim())
     .map((l) => l.split(',').map((c) => c.trim().replace(/^"(.*)"$/, '$1').trim()));
   const head = rows.shift();
   if (!head || head.length !== 2 || head[0] !== '학번' || head[1] !== '이름') {
@@ -83,7 +88,7 @@ async function run({ roster, out, reset = false, rpc, log }) {
   log('결과 파일의 코드를 학생마다 따로 전달한 뒤 파일을 삭제하세요. 단체방에는 올리지 마세요.');
 }
 
-module.exports = { generateCode, parseRoster, run };
+module.exports = { generateCode, parseRoster, run, assertOutside, decodeCsv };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

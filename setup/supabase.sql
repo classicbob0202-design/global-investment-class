@@ -626,11 +626,102 @@ begin
 end;
 $$;
 
+-- ---------- 서버용 함수: 점수 CSV 올리기 (tools/import-scores.js) ----------
+-- p_rows: [{"studentNo": "...", "name": "...(선택)", "values": {"midterm": 70, ...}}, ...]
+-- 미리보기(p_apply=false)와 저장(p_apply=true)이 같은 검사를 거칩니다. 보내지 않은 칸(빈칸)은 그대로 둡니다.
+-- 저장은 미리보기의 지문(p_expected)과 같을 때만 하며, 모든 줄을 한 번에 저장하거나 하나도 저장하지 않습니다.
+create or replace function public.import_scores(p_rows jsonb, p_expected text, p_apply boolean default false)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_errors jsonb;
+  v_changes jsonb;
+  v_fingerprint text;
+begin
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) not between 1 and 2000 then
+    return jsonb_build_object('ok', false, 'reason', 'bad_rows');
+  end if;
+
+  create temp table if not exists pg_temp.import_rows (line int, student_no text, name text, vals jsonb) on commit drop;
+  truncate pg_temp.import_rows;
+  insert into pg_temp.import_rows
+  select t.ord::int, t.e ->> 'studentNo', nullif(btrim(t.e ->> 'name'), ''),
+         case when jsonb_typeof(t.e -> 'values') = 'object' then t.e -> 'values' else '{}'::jsonb end
+  from jsonb_array_elements(p_rows) with ordinality as t (e, ord);
+
+  -- 저장할 때는 해당 학생의 점수 행을 잠가, 확인과 저장 사이에 다른 곳에서 바뀌지 않게 합니다.
+  if p_apply then
+    perform 1 from public.scores s where s.student_no in (select r.student_no from pg_temp.import_rows r) for update;
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('line', x.line, 'code', x.code) order by x.line, x.code), '[]'::jsonb)
+    into v_errors
+  from (
+    select r.line, 'unknown_student' as code from pg_temp.import_rows r
+      where not exists (select 1 from public.students s where s.student_no = r.student_no)
+    union all
+    select r.line, 'duplicate' from pg_temp.import_rows r
+      where (select count(*) from pg_temp.import_rows o where o.student_no = r.student_no) > 1
+    union all
+    select r.line, 'name_mismatch' from pg_temp.import_rows r join public.students s on s.student_no = r.student_no
+      where r.name is not null and r.name <> s.name
+    union all
+    select r.line, 'no_scores' from pg_temp.import_rows r where r.vals = '{}'::jsonb
+    union all
+    select distinct r.line, 'bad_column' from pg_temp.import_rows r, jsonb_each(r.vals) k
+      where k.key not in ('attendance', 'ppt', 'midterm', 'final_exam')
+    union all
+    select distinct r.line, 'bad_score' from pg_temp.import_rows r, jsonb_each(r.vals) k
+      where k.key in ('attendance', 'ppt', 'midterm', 'final_exam')
+        and (jsonb_typeof(k.value) <> 'number' or (k.value #>> '{}')::numeric not between 0 and 100
+             or (k.value #>> '{}')::numeric <> round((k.value #>> '{}')::numeric, 1))
+  ) x;
+  if jsonb_array_length(v_errors) > 0 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid', 'errors', v_errors);
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('line', c.line, 'studentNo', c.student_no, 'column', c.col,
+                                               'before', c.before, 'after', c.after) order by c.line, c.ord), '[]'::jsonb)
+    into v_changes
+  from (
+    select r.line, r.student_no, k.col, k.ord, (r.vals ->> k.col)::numeric as after,
+           case k.col when 'attendance' then s.attendance when 'ppt' then s.ppt
+                      when 'midterm' then s.midterm else s.final_exam end as before
+    from pg_temp.import_rows r
+    cross join (values ('attendance', 1), ('ppt', 2), ('midterm', 3), ('final_exam', 4)) as k (col, ord)
+    left join public.scores s on s.student_no = r.student_no
+    where r.vals ? k.col
+  ) c
+  where c.after is distinct from c.before;
+  v_fingerprint := md5(v_changes::text);
+
+  if p_apply then
+    if p_expected is distinct from v_fingerprint then
+      return jsonb_build_object('ok', false, 'reason', 'changed');
+    end if;
+    insert into public.scores (student_no)
+    select distinct c ->> 'studentNo' from jsonb_array_elements(v_changes) c
+    on conflict (student_no) do nothing;
+    update public.scores s set
+      attendance = coalesce((select (c ->> 'after')::numeric from jsonb_array_elements(v_changes) c where c ->> 'studentNo' = s.student_no and c ->> 'column' = 'attendance'), s.attendance),
+      ppt        = coalesce((select (c ->> 'after')::numeric from jsonb_array_elements(v_changes) c where c ->> 'studentNo' = s.student_no and c ->> 'column' = 'ppt'), s.ppt),
+      midterm    = coalesce((select (c ->> 'after')::numeric from jsonb_array_elements(v_changes) c where c ->> 'studentNo' = s.student_no and c ->> 'column' = 'midterm'), s.midterm),
+      final_exam = coalesce((select (c ->> 'after')::numeric from jsonb_array_elements(v_changes) c where c ->> 'studentNo' = s.student_no and c ->> 'column' = 'final_exam'), s.final_exam)
+    where s.student_no in (select c ->> 'studentNo' from jsonb_array_elements(v_changes) c);
+  end if;
+
+  return jsonb_build_object('ok', true, 'applied', p_apply, 'changes', v_changes, 'fingerprint', v_fingerprint);
+end;
+$$;
+
 -- ---------- 함수 권한 ----------
 revoke all on all functions in schema private from public, anon, authenticated, service_role;
 
 revoke all on function
   public.get_my_scores(text, text),
+  public.import_scores(jsonb, text, boolean),
   public.get_my_quizzes(text, text),
   public.submit_quiz(text, text, bigint, jsonb),
   public.get_my_ppt(text, text),
@@ -642,6 +733,7 @@ revoke all on function
 
 grant execute on function
   public.get_my_scores(text, text),
+  public.import_scores(jsonb, text, boolean),
   public.get_my_quizzes(text, text),
   public.submit_quiz(text, text, bigint, jsonb),
   public.get_my_ppt(text, text),
