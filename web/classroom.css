@@ -87,7 +87,28 @@ progress { width: 100%; height: 12px; margin-top: 16px; accent-color: var(--kit-
 .kit-score-label { color: var(--kit-accent); font-size: 14px; }
 .kit-table th[scope=row] { white-space: normal; overflow-wrap: anywhere; min-width: 96px; font-weight: 500; }
 .kit-notes { overflow-wrap: anywhere; white-space: pre-wrap; }
+/* 레이더 차트 (web/radar.js). 나 = 실선+채움, 반 평균 = 점선: 색이 안 보여도 선 모양으로 구분 */
+.radar { --radar-mine: #b45309; --radar-avg: #2a6cb0; margin-top: 24px; padding: 20px; border: 1px solid var(--kit-line); background: var(--kit-surface); }
+.radar-title { margin: 0 0 6px; font-size: 16px; }
+.radar-legend { display: flex; gap: 16px; margin: 0; color: var(--kit-ink); font-size: 13px; }
+.radar-key::before { content: ""; display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--radar-mine); }
+.radar-key.is-avg::before { border-top: 2px dashed var(--radar-avg); }
+.radar-svg { display: block; width: 100%; max-width: 440px; height: auto; margin: 4px auto 0; overflow: visible; }
+.radar-grid { fill: none; stroke: var(--kit-line); stroke-width: 1; }
+.radar-tick { fill: var(--kit-muted); font-size: 10px; }
+.radar-mine { fill: var(--radar-mine); fill-opacity: .14; stroke: var(--radar-mine); stroke-width: 2; stroke-linejoin: round; }
+.radar-mine-dot { fill: var(--radar-mine); stroke: var(--kit-surface); stroke-width: 2; }
+.radar-avg { stroke: var(--radar-avg); stroke-width: 2; stroke-dasharray: 5 4; stroke-linecap: round; }
+.radar-avg-dot { fill: var(--kit-surface); stroke: var(--radar-avg); stroke-width: 2; }
+.radar-label { fill: var(--kit-ink); font-size: 14px; font-weight: 600; }
+.radar-note { fill: var(--kit-muted); font-size: 12px; font-weight: 400; }
+.radar-hit { cursor: pointer; outline: none; }
+.radar-hit-area { fill: transparent; }
+.radar-hit:hover .radar-label, .radar-hit:focus .radar-label { text-decoration: underline; }
+.radar-hit:focus-visible .radar-hit-area { stroke: var(--kit-accent); stroke-width: 2; }
+.radar-caption { min-height: 1.5em; margin: 4px 0 0; color: var(--kit-ink); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; }
 @media (max-width: 480px) {
+  .radar { padding: 14px 10px; }
   .kit-panel { padding: 18px; }
   .kit-table th, .kit-table td { padding: 10px 8px; }
   .kit-table td { white-space: normal; }

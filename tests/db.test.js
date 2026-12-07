@@ -123,6 +123,36 @@ test('총점은 마지막에만 반올림한다', async () => {
   assert.equal(score(r, 'quiz'), 33.3); assert.equal(r.total, 11.6);
 });
 
+test('반 평균: 입력된 학생만 넣고, 5명 미만 항목은 보내지 않으며, 다른 학생 정보는 없다', async () => {
+  const db = await fresh();
+  const more = [3, 4, 5, 6].map((i) => [`2099000${i}`, `KKKK${i}${i}${i}${i}`]);
+  for (const [no, code] of more) await db.rpc('add_student', no, `가상학생${no.slice(-1)}`, code);
+  const set = (no, att, mid) => db.pg.query('update scores set attendance = $2, midterm = $3 where student_no = $1', [no, att, mid]);
+  const avg = async (who = A) => Object.fromEntries((await db.rpc('get_my_scores', ...who)).classAverage.map((a) => [a.key, a.avg]));
+
+  // 출석 5명, 중간 4명 입력. 여섯 번째 학생은 아무 점수도 없다.
+  const all = [A[0], B[0], ...more.map((m) => m[0])];
+  await Promise.all([[100, 60], [90, 70], [80, 80], [70, 90], [60, null]].map(([att, mid], i) => set(all[i], att, mid)));
+  assert.deepEqual(await avg(), { attendance: 80, quiz: null, ppt: null, midterm: null, final: null });
+
+  await set(all[4], 60, 50); // 중간 5명째 → 평균 공개
+  assert.deepEqual(await avg(more[3]), { attendance: 80, quiz: null, ppt: null, midterm: 70, final: null });
+
+  // 퀴즈: 총점과 같은 계산(마감된 미제출은 0점)이라 여섯 명 모두 들어간다.
+  const q = await db.quiz('open');
+  await db.rpc('submit_quiz', ...A, q.id, [{ questionId: q.qs[0], choice: 2 }, { questionId: q.qs[1], choice: 1 }]); // 100점
+  await db.closeQuiz(q.id);
+  const r = await db.rpc('get_my_scores', ...B);
+  assert.equal(r.classAverage.find((a) => a.key === 'quiz').avg, 16.7);
+  assert.deepEqual(r.classAverage.map((a) => a.key), ['attendance', 'quiz', 'ppt', 'midterm', 'final']);
+  assert.deepEqual(Object.keys(r.classAverage[0]).sort(), ['avg', 'key']); // 학생 수(n)는 보내지 않는다
+  const text = JSON.stringify(r);
+  for (const no of all.filter((n) => n !== B[0])) assert.ok(!text.includes(no), no);
+  assert.ok(!text.includes('가상학생A'));
+
+  assert.deepEqual(await db.rpc('get_my_scores', B[0], 'ZZZZ9999'), { ok: false, reason: 'auth' });
+});
+
 test('본인 확인: 없는 학번과 틀린 코드가 같고, 다른 학생의 코드는 모두 거부', async () => {
   const db = await fresh();
   const q = await db.quiz('open');
@@ -404,4 +434,14 @@ test('데모의 마감된 퀴즈: 제출한 학생만 결과를 본다', async (
   assert.equal(total.total, 79); assert.equal(total.coveredWeight, 100); assert.equal(total.provisional, true); // 예시 퀴즈가 아직 마감 전
   const two = await closed('20990002', 'DEMQ6789');
   assert.equal(two.status, 'missed'); assert.ok(!two.review && !two.questions);
+});
+
+test('데모 반 평균: 기말만 4명이라 비공개', async () => {
+  const { CLOSED_QUIZ, DEMO_CLASS } = require('../tools/demo.js');
+  const db = await openDb();
+  await db.pg.exec(db.setup('sample-data.sql'));
+  await db.pg.exec(CLOSED_QUIZ);
+  await db.pg.exec(DEMO_CLASS);
+  const r = await db.rpc('get_my_scores', '20990003', 'DEMR3XYZ');
+  assert.deepEqual(r.classAverage.map((a) => a.avg), [82.5, 8.3, 77, 65.8, null]); // 퀴즈: 6명 중 1명만 50점
 });

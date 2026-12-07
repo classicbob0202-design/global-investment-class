@@ -70,10 +70,11 @@
     if (hint[1]) out.appendChild(el('p', 'kit-hint', hint[1]));
   }
 
-  // 내 점수: 총점만 보여 줍니다. 항목별 점수는 각 메뉴에서 봅니다.
+  // 내 점수: 총점 숫자와 레이더 차트(web/radar.js)를 보여 줍니다. 항목별 숫자 목록은 각 메뉴에서 봅니다.
   function renderTotal(out, res) {
     out.textContent = '';
     scoreCard(out, res.provisional ? '현재 총점 (잠정)' : '총점', res.total, '100점 만점 · 반영된 배점 ' + res.coveredWeight + '%');
+    if (window.Radar) window.Radar.draw(out, res);
     if (res.provisional) {
       out.appendChild(el('p', 'kit-hint', '아직 입력되지 않은 점수나 마감되지 않은 퀴즈가 있거나, 마감된 퀴즈가 없어 총점이 바뀔 수 있습니다. 입력되지 않은 항목은 0점으로 계산됩니다.'));
     }

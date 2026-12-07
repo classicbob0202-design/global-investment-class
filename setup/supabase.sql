@@ -293,6 +293,24 @@ begin
 end;
 $$;
 
+-- 학생 화면 레이더 차트의 반 평균. 항목마다 점수가 입력된 학생만 넣고, 5명 미만이면 null 을 보냅니다
+-- (적은 인원의 평균으로 다른 학생 점수를 짐작하지 못하게). 총점과 같은 score_details 를 써서 계산이 어긋나지 않습니다.
+-- shortcut: 조회할 때마다 전원을 계산합니다. 한 반 수십 명이면 충분하고, 수백 명이 되면 평균을 미리 저장하세요.
+create or replace function private.class_average()
+returns jsonb
+language sql stable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('key', a.key, 'avg', case when a.n >= 5 then round(a.avg, 1) end)
+                            order by array_position(array['attendance', 'quiz', 'ppt', 'midterm', 'final'], a.key)), '[]'::jsonb)
+  from (
+    select i.key, avg(i.score) as avg, count(i.score) as n
+    from public.students s
+    cross join lateral jsonb_to_recordset(private.score_details(s.student_no) -> 'items') as i (key text, score numeric)
+    group by i.key
+  ) a;
+$$;
+
 -- 교수용 총점표 (보기 전용). 점수는 scores 표에 입력하고, 여기서는 자동으로 계산된 총점을 봅니다.
 -- security_invoker: 보는 사람의 권한으로 조회하므로, 대시보드에 로그인한 교수(postgres 역할)만 볼 수 있습니다.
 create or replace view public.score_summary
@@ -330,7 +348,8 @@ begin
   end if;
 
   return jsonb_build_object('ok', true, 'student', jsonb_build_object('studentNo', p_student_no, 'name', v_name))
-    || private.score_details(p_student_no);
+    || private.score_details(p_student_no)
+    || jsonb_build_object('classAverage', private.class_average());
 end;
 $$;
 

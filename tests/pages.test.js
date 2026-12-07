@@ -47,7 +47,7 @@ test('강의실: 외부 코드와 브라우저 저장소를 쓰지 않는다', (
   assert.match(html, /noindex/);
   for (const m of html.matchAll(/<form[^>]*>/g)) assert.match(m[0], /method="post"/);
   for (const m of html.matchAll(/(?:src|href)="((?:web\/)[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', m[1])), m[1]);
-  for (const f of ['web/kit.js', 'web/classroom.js']) {
+  for (const f of ['web/kit.js', 'web/classroom.js', 'web/radar.js']) {
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|document\.cookie|indexedDB|eval\(/.test(read(f)), f);
   }
 });
@@ -64,7 +64,8 @@ test('강의실: 메뉴 6개를 순서대로 나누고, 메뉴마다 점수 칸�
   assert.match(js, /var tabs = \['quiz', 'ppt', 'midterm', 'final', 'attendance', 'total'\]/);
   const kit = read('web/kit.js');
   const total = kit.slice(kit.indexOf('function renderTotal'), kit.indexOf('window.Kit'));
-  assert.ok(total.length > 50 && !/items|table\(/.test(total), '내 점수에는 항목별 점수가 없어야 함');
+  assert.ok(total.length > 50 && !/items|table\(/.test(total), '내 점수에는 항목별 점수 목록이 없어야 함');
+  assert.match(total, /Radar\.draw\(out, res\)/); // 항목별 강약은 레이더 차트로만 보여 줌
 });
 
 test('강의실: 로그인 화면에 연습 입장 버튼이 있다', () => {

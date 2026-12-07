@@ -38,11 +38,22 @@ end;
 $$;
 `;
 
+// 레이더 차트의 반 평균(입력된 학생 5명 이상)을 볼 수 있게 가상 학생 4명을 더 넣습니다. 기말은 4명뿐이라 평균이 비공개로 나옵니다.
+const DEMO_CLASS = `
+select public.add_student(no, '가상학생' || right(no, 1), 'DEMR' || right(no, 1) || 'XYZ')
+  from unnest(array['20990003', '20990004', '20990005', '20990006']) as no;
+update public.scores s set attendance = v.att, ppt = v.ppt, midterm = v.mid, final_exam = v.fin
+  from (values ('20990002', 80, 70, 60, null), ('20990003', 90, 85, 75, 80), ('20990004', 70, 60, 55, 65),
+               ('20990005', 95, 80, 90, 88), ('20990006', 60, null, 45, null)) as v (no, att, ppt, mid, fin)
+  where s.student_no = v.no;
+`;
+
 async function startFakeSupabase() {
   const { pg, setup } = await openDb();
   await pg.exec(setup('sample-data.sql'));
   await pg.exec(CLOSED_QUIZ);
   await pg.exec("select public.add_student('PRACTICE01', '연습 계정', 'PRAC2345')"); // 데모 전용 연습 계정
+  await pg.exec(DEMO_CLASS);
 
   async function handle(req, body) {
     const url = new URL(req.url, ORIGIN);
@@ -84,7 +95,7 @@ async function startFakeSupabase() {
   await new Promise((resolve, reject) => server.once('error', reject).listen(PORT, '127.0.0.1', resolve));
 }
 
-module.exports = { CLOSED_QUIZ };
+module.exports = { CLOSED_QUIZ, DEMO_CLASS };
 
 if (require.main === module) startFakeSupabase().then(() => {
   // .env 의 실제 값이 있어도 쓰지 않도록 덮어씁니다.
