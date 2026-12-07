@@ -67,6 +67,12 @@ test('강의실: 메뉴 6개를 순서대로 나누고, 메뉴마다 점수 칸�
   assert.ok(total.length > 50 && !/items|table\(/.test(total), '내 점수에는 항목별 점수가 없어야 함');
 });
 
+test('강의실: 로그인 화면에 연습 입장 버튼이 있다', () => {
+  const html = read('classroom.html');
+  assert.match(html, /<button id="practice-login" type="button"[^>]*>연습 입장<\/button>/);
+  assert.match(read('web/classroom.js'), /enter\(\{ practice: true \}/);
+});
+
 test('강의실: 보안 헤더', () => {
   const rule = JSON.parse(read('vercel.json')).headers.find((h) => h.source === '/classroom.html');
   const get = (k) => rule.headers.find((h) => h.key === k).value;

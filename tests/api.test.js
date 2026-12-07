@@ -50,6 +50,24 @@ test('확인코드의 소문자, 공백, 하이픈을 정리한다', () => {
   }
 });
 
+test('연습 입장: 켜져 있으면 서버의 연습 계정을 쓰고, 꺼져 있으면 DB 를 부르지 않는다', async () => {
+  const PRACTICE = { PRACTICE_STUDENT_NO: 'PRACTICE01', PRACTICE_CODE: 'PRAC2345' };
+  let calls = fake({ 'rpc/get_my_scores': { ok: true } });
+  Object.assign(process.env, PRACTICE);
+  try {
+    const r = await call(scores, { practice: true, studentNo: '20990001', code: ME.code }); // 보낸 학번은 무시
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(calls[0].body, { p_student_no: 'PRACTICE01', p_code: 'PRAC2345' });
+    assert.equal((await call(scores, { practice: 'true' })).statusCode, 400); // 정확히 true 일 때만
+  } finally {
+    delete process.env.PRACTICE_STUDENT_NO; delete process.env.PRACTICE_CODE;
+  }
+  calls = fake({});
+  const off = await call(scores, { practice: true });
+  assert.equal(off.statusCode, 403); assert.equal(off.body.reason, 'practice_off'); assert.match(off.body.message, /연습 입장/);
+  assert.equal(calls.length, 0);
+});
+
 test('잘못된 요청은 DB 를 부르지 않는다', async () => {
   const calls = fake({});
   for (const h of [scores, quiz, ppt]) {

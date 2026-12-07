@@ -42,6 +42,7 @@ async function startFakeSupabase() {
   const { pg, setup } = await openDb();
   await pg.exec(setup('sample-data.sql'));
   await pg.exec(CLOSED_QUIZ);
+  await pg.exec("select public.add_student('PRACTICE01', '연습 계정', 'PRAC2345')"); // 데모 전용 연습 계정
 
   async function handle(req, body) {
     const url = new URL(req.url, ORIGIN);
@@ -87,7 +88,8 @@ module.exports = { CLOSED_QUIZ };
 
 if (require.main === module) startFakeSupabase().then(() => {
   // .env 의 실제 값이 있어도 쓰지 않도록 덮어씁니다.
-  Object.assign(process.env, { DATA_BACKEND: 'supabase', SUPABASE_URL: ORIGIN, SUPABASE_SECRET_KEY: 'demo-only' });
+  Object.assign(process.env, { DATA_BACKEND: 'supabase', SUPABASE_URL: ORIGIN, SUPABASE_SECRET_KEY: 'demo-only',
+    PRACTICE_STUDENT_NO: 'PRACTICE01', PRACTICE_CODE: 'PRAC2345' });
   require('./dev-server.js');
   console.log('데모 로그인은 setup/sample-data.sql 의 가상 학생을 사용하세요.');
 }).catch((err) => { console.error('데모를 시작하지 못했습니다:', err.message); process.exit(1); });

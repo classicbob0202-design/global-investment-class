@@ -46,19 +46,24 @@
   $('login-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var form = e.currentTarget;
-    var button = form.querySelector('button');
-    if (button.disabled) return;
     if (!form.studentNo.value.trim() || !form.code.value.trim()) {
       status($('login-status'), 'err', '학번과 확인코드를 입력해 주세요.');
       return;
     }
-    me = { studentNo: form.studentNo.value.trim(), code: form.code.value.trim() };
-    button.disabled = true;
+    enter({ studentNo: form.studentNo.value.trim(), code: form.code.value.trim() });
+  });
+  $('practice-login').addEventListener('click', function () { enter({ practice: true }); });
+
+  function enter(creds) {
+    var buttons = $('login-form').querySelectorAll('button');
+    if (buttons[0].disabled) return;
+    me = creds;
+    buttons.forEach(function (b) { b.disabled = true; });
     status($('login-status'), '', '확인하는 중입니다…');
     api('quiz', { action: 'list' }, function (res) {
-      button.disabled = false;
+      buttons.forEach(function (b) { b.disabled = false; });
       if (!res.ok) { me = null; status($('login-status'), 'err', res.message); return; }
-      form.reset();
+      $('login-form').reset();
       status($('login-status'), '', '');
       $('student').textContent = res.student.name + ' (' + res.student.studentNo + ')';
       $('login').hidden = true;
@@ -67,7 +72,7 @@
       selectTab('quiz');
       $('tab-quiz').focus();
     });
-  });
+  }
 
   function leave() {
     session += 1;

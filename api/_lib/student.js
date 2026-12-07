@@ -8,6 +8,7 @@ const { text, readBody, onlyMethod, notReady } = require('./http.js');
 const REASONS = {
   auth: [401, '학번 또는 확인코드가 맞지 않아요. 다시 확인해 주세요.'],
   bad_request: [400, '요청 형식이 올바르지 않습니다.'],
+  practice_off: [403, '연습 입장이 꺼져 있습니다. 학번과 확인코드로 들어와 주세요.'],
   bad_credentials: [400, '학번과 확인코드를 정확히 입력해 주세요. 확인코드는 8자입니다.'],
   not_open: [409, '지금은 제출 기간이 아닙니다.'],
   already_submitted: [409, '이미 제출한 퀴즈입니다. 처음 제출한 답안으로 채점됩니다.'],
@@ -22,9 +23,13 @@ const FAILED = '처리하지 못했습니다. 잠시 후 다시 시도해 주세
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 확인코드는 공백·하이픈을 빼고 대문자로 바꿉니다. 형식이 틀리면 null.
+// 연습 입장(practice: true)은 서버 환경변수의 공용 연습 계정을 씁니다. 환경변수를 지우면 꺼집니다.
 function credentials(body) {
-  const studentNo = text(body.studentNo, 21);
-  const code = text(body.code, 32).replace(/[\s-]/g, '').toUpperCase();
+  const src = body.practice === true
+    ? { studentNo: process.env.PRACTICE_STUDENT_NO, code: process.env.PRACTICE_CODE }
+    : body;
+  const studentNo = text(src.studentNo, 21);
+  const code = text(src.code, 32).replace(/[\s-]/g, '').toUpperCase();
   if (!/^[A-Za-z0-9-]{4,20}$/.test(studentNo) || !/^[2-9A-HJKMNP-Z]{8}$/.test(code)) return null;
   return { studentNo, code };
 }
@@ -46,7 +51,7 @@ function studentApi(where, run) {
       const body = readBody(req);
       if (!body) return await reply(res, { ok: false, reason: 'bad_request' });
       const me = credentials(body);
-      if (!me) return await reply(res, { ok: false, reason: 'bad_credentials' });
+      if (!me) return await reply(res, { ok: false, reason: body.practice === true ? 'practice_off' : 'bad_credentials' });
 
       const missing = db.missingEnv();
       if (missing.length) return notReady(res, where, missing);
