@@ -559,12 +559,12 @@ test('질문봇: 하루 20개까지, 다른 학생과 어제 기록은 세지 �
   assert.equal((await db.pg.query('select count(*)::int as n from faq_logs where student_no = $1', [A[0]])).rows[0].n, 0);
 });
 
-test('질문봇 자료: 모두 비공개로 들어가고, 다시 실행해도 늘지 않는다', async () => {
+test('질문봇 자료: 모두 공개로 들어가고, 다시 실행해도 늘지 않는다', async () => {
   const db = await openDb();
   await db.pg.exec(db.setup('faq-data.sql'));
   await db.pg.exec(db.setup('faq-data.sql'));
   const rows = (await db.pg.query('select category, is_public from faq')).rows;
   assert.ok(rows.length >= 50, String(rows.length));
-  assert.ok(rows.every((r) => r.is_public === false));
+  assert.ok(rows.every((r) => r.is_public === true));
   assert.deepEqual([...new Set(rows.map((r) => r.category))].sort(), ['경제학', '금융학', '수업 운영', '재무학', '통계학']);
 });

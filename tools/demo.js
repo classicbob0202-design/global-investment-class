@@ -55,7 +55,6 @@ async function startFakeSupabase() {
   await pg.exec("select public.add_student('PRACTICE01', '연습 계정', 'PRAC2345')"); // 데모 전용 연습 계정
   await pg.exec(DEMO_CLASS);
   await pg.exec(setup('faq-data.sql'));
-  await pg.exec('update public.faq set is_public = true'); // 데모에서는 모두 공개
 
   async function handle(req, body) {
     const url = new URL(req.url, ORIGIN);
