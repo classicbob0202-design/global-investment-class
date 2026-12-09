@@ -1,4 +1,5 @@
 # 배포할 필요 없는 파일 (설정·예시 데이터·도구)
+# package.json 은 빼면 안 됨: Vercel 이 이 파일을 보고 @anthropic-ai/sdk 를 설치함
 setup
 tools
 README.md
@@ -6,8 +7,6 @@ README.md
 docs
 tests
 node_modules
-package.json
-package-lock.json
 *.xls
 *.xlsx
 *.csv
