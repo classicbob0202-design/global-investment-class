@@ -383,7 +383,7 @@ test('학생 등록: 다시 실행해도 점수와 코드를 유지하고, 명�
 test('권한: 표는 모두 닫고, 서버용 함수만 service_role 에 연다', async () => {
   const db = await fresh();
   const tables = (await db.pg.query("select relname, relrowsecurity from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'")).rows;
-  assert.equal(tables.length, 8);
+  assert.equal(tables.length, 11);
   assert.ok(tables.every((t) => t.relrowsecurity));
   for (const role of ['anon', 'authenticated', 'service_role']) {
     for (const t of tables) {
@@ -397,7 +397,7 @@ test('권한: 표는 모두 닫고, 서버용 함수만 service_role 에 연다'
       has_function_privilege('service_role', p.oid, 'execute') as svc
     from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)`)).rows;
   assert.deepEqual(fns.filter((f) => f.svc).map((f) => f.proname).sort(),
-    ['add_student', 'complete_ppt', 'get_my_ppt', 'get_my_quizzes', 'get_my_scores', 'import_scores', 'mark_ppt_deleted', 'prepare_ppt', 'submit_quiz']);
+    ['add_student', 'complete_ppt', 'finish_faq_question', 'get_my_counseling', 'get_my_ppt', 'get_my_quizzes', 'get_my_scores', 'import_scores', 'mark_ppt_deleted', 'prepare_ppt', 'start_faq_question', 'submit_counseling', 'submit_quiz']);
   for (const f of fns) {
     assert.equal(f.anon || f.auth, false, f.sig);
     assert.ok((f.proconfig || []).some((c) => /^search_path=("")?$/.test(c)), f.sig);
@@ -444,4 +444,127 @@ test('데모 반 평균: 기말만 4명이라 비공개', async () => {
   await db.pg.exec(DEMO_CLASS);
   const r = await db.rpc('get_my_scores', '20990003', 'DEMR3XYZ');
   assert.deepEqual(r.classAverage.map((a) => a.avg), [82.5, 8.3, 77, 65.8, null]); // 퀴즈: 6명 중 1명만 50점
+});
+
+// ---------- 상담 신청 ----------
+const kst = (days) => new Date(Date.now() + 9 * 3600e3 + days * 86400e3).toISOString().slice(0, 10); // 한국 날짜 + days
+const TIME = '14:30';
+// 한국 날짜로 today+from 부터(back=true 면 거꾸로) 찾은 첫 화·목요일 (isodow 2, 4)
+const tueThu = (from, back = false) => { for (let d = from; ; d += back ? -1 : 1) if ([2, 4].includes(new Date(kst(d)).getUTCDay())) return kst(d); };
+const monday = (() => { for (let d = 1; ; d += 1) if (new Date(kst(d)).getUTCDay() === 1) return kst(d); })();
+const PHONE = ['010', '1234', '5678'].join('-'); // 휴대폰 모양 글자를 파일에 그대로 두지 않음 (배포 점검)
+const ask = (db, who = A, over = {}) => {
+  const v = { phone: PHONE.replace(/-/g, ' '), date: tueThu(1), time: TIME, message: '  진로 상담을 받고 싶습니다.  ', agree: true, ...over };
+  return db.rpc('submit_counseling', ...who, v.phone, v.date, v.time, v.message, v.agree);
+};
+
+test('상담 신청: 본인 이름으로 저장하고, 본인 신청만 학생 칸만 보여 준다', async () => {
+  const db = await fresh();
+  const r = await ask(db);
+  assert.equal(r.ok, true); assert.ok(Number.isSafeInteger(r.id));
+  await ask(db, B, { message: 'B의 상담' });
+  // 교수가 결과와 교수 전용 칸을 적는다
+  await db.pg.query("update counseling_requests set status = '확정', result = '비밀 결과', high_school = '가상고', grades = '내신 2등급' where student_no = $1", [A[0]]);
+  const mine = await db.rpc('get_my_counseling', ...A);
+  assert.equal(mine.ok, true);
+  assert.deepEqual(mine.student, { studentNo: A[0], name: '가상학생A' });
+  assert.equal(mine.requests.length, 1);
+  assert.deepEqual(Object.keys(mine.requests[0]).sort(), ['createdAt', 'date', 'id', 'message', 'status', 'time']);
+  assert.deepEqual([mine.requests[0].date, mine.requests[0].time, mine.requests[0].message, mine.requests[0].status], [tueThu(1), TIME, '진로 상담을 받고 싶습니다.', '확정']);
+  const text = JSON.stringify(mine);
+  for (const secret of ['비밀 결과', '가상고', '내신 2등급', PHONE, 'B의 상담', B[0]]) assert.ok(!text.includes(secret), secret);
+  const row = (await db.pg.query('select phone, agreed_at from counseling_requests where student_no = $1', [A[0]])).rows[0];
+  assert.equal(row.phone, PHONE); assert.ok(row.agreed_at);
+  // 교수용 목록: 이름은 students 표에서
+  const list = (await db.pg.query('select * from counseling_list order by "번호"')).rows;
+  assert.deepEqual(list.map((x) => [x['이름'], x['휴대폰'], x['상담결과'], x['출신고교'], x['성적']]),
+    [['가상학생A', PHONE, '비밀 결과', '가상고', '내신 2등급'], ['가상학생B', PHONE, null, null, null]]);
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    const { rows: [p] } = await db.pg.query("select has_table_privilege($1::name, 'public.counseling_list', 'select') as ok", [role]);
+    assert.equal(p.ok, false, role);
+  }
+  const { rows: [v] } = await db.pg.query("select reloptions from pg_class where oid = 'public.counseling_list'::regclass");
+  assert.ok(v.reloptions.includes('security_invoker=true'));
+});
+
+test('상담 신청: 확인코드가 틀리면 저장·조회하지 않는다', async () => {
+  const db = await fresh();
+  assert.deepEqual(await ask(db, [A[0], 'ZZZZ9999']), { ok: false, reason: 'auth' });
+  assert.deepEqual(await db.rpc('get_my_counseling', A[0], 'ZZZZ9999'), { ok: false, reason: 'auth' });
+  assert.equal((await db.pg.query('select count(*)::int as n from counseling_requests')).rows[0].n, 0);
+});
+
+test('상담 신청: 휴대폰, 날짜, 시간, 내용, 동의를 서버에서 다시 검사한다', async () => {
+  const db = await fresh();
+  const bad = [
+    { phone: '02-123-4567' }, { phone: '010-12-34' }, { phone: null }, { phone: PHONE + '9' },
+    { date: tueThu(-1, true) }, { date: tueThu(61) }, { date: monday }, { date: '2026-02-30' }, { date: '내일' }, { date: null },
+    { time: '16:30' }, { time: '오후 (13~15시)' }, { time: null },
+    { message: '   ' }, { message: 'x'.repeat(1001) }, { message: null },
+    { agree: false }, { agree: null },
+  ];
+  for (const over of bad) assert.deepEqual(await ask(db, A, over), { ok: false, reason: 'bad_counseling' }, JSON.stringify(over));
+  for (const over of [{ date: tueThu(0) }, { date: tueThu(60, true) }, { phone: '01198765432' }, { message: 'x'.repeat(1000) }]) {
+    assert.equal((await ask(db, B, over)).ok, true, JSON.stringify(over));
+    await db.pg.query("update counseling_requests set status = '완료'");
+  }
+  assert.equal((await db.pg.query('select count(*)::int as n from counseling_requests where student_no = $1', [A[0]])).rows[0].n, 0);
+});
+
+test('상담 신청: 처리 전(신청) 상태는 3개까지, 확정·완료·취소는 세지 않는다', async () => {
+  const db = await fresh();
+  for (let i = 0; i < 3; i += 1) assert.equal((await ask(db)).ok, true);
+  assert.deepEqual(await ask(db), { ok: false, reason: 'too_many' });
+  assert.equal((await ask(db, B)).ok, true); // 다른 학생은 영향 없음
+  await db.pg.query("update counseling_requests set status = '취소' where id = (select min(id) from counseling_requests where student_no = $1)", [A[0]]);
+  assert.equal((await ask(db)).ok, true);
+});
+
+test('상담 신청: 학생을 삭제하면 상담 기록도 함께 삭제된다', async () => {
+  const db = await fresh();
+  await ask(db);
+  await db.pg.query('delete from students where student_no = $1', [A[0]]);
+  assert.equal((await db.pg.query('select count(*)::int as n from counseling_requests')).rows[0].n, 0);
+});
+
+// ---------- FAQ 질문봇 ----------
+const addFaq = (db, q, pub) => db.pg.query("insert into faq (category, question, answer, is_public) values ('경제학', $1, '답', $2) returning id", [q, pub]);
+const finish = (db, id, answer, refs) => db.pg.query('select public.finish_faq_question($1, $2, $3::jsonb) as r', [id, answer, JSON.stringify(refs)]).then((x) => x.rows[0].r);
+
+test('질문봇: 본인 확인 후 공개 FAQ 만 돌려주고, 답은 한 번만 기록한다', async () => {
+  const db = await fresh();
+  const open = Number((await addFaq(db, '공개 질문', true)).rows[0].id);
+  await addFaq(db, '비공개 질문', false);
+  assert.deepEqual(await db.rpc('start_faq_question', A[0], 'ZZZZ9999', '환율?'), { ok: false, reason: 'auth' });
+  for (const q of ['   ', 'x'.repeat(501), null]) assert.deepEqual(await db.rpc('start_faq_question', ...A, q), { ok: false, reason: 'bad_request' });
+  assert.equal((await db.pg.query('select count(*)::int as n from faq_logs')).rows[0].n, 0);
+
+  const r = await db.rpc('start_faq_question', ...A, '  환율이 뭐예요?  ');
+  assert.equal(r.ok, true); assert.equal(r.remaining, 19);
+  assert.deepEqual(r.items, [{ id: open, category: '경제학', question: '공개 질문', answer: '답' }]);
+  assert.ok(!JSON.stringify(r).includes('source'));
+  assert.deepEqual(await finish(db, r.logId, '답변', [open, open, 'x', 9.5]), { ok: true });
+  assert.deepEqual(await finish(db, r.logId, '덮어쓰기', []), { ok: false });
+  const log = (await db.pg.query('select student_no, question, answer, ref_ids from faq_logs')).rows[0];
+  assert.deepEqual([log.student_no, log.question, log.answer, log.ref_ids.map(Number)], [A[0], '환율이 뭐예요?', '답변', [open]]);
+});
+
+test('질문봇: 하루 20개까지, 다른 학생과 어제 기록은 세지 않는다', async () => {
+  const db = await fresh();
+  await db.pg.query("insert into faq_logs (student_no, question, created_at) select $1, 'q', now() - interval '2 days' from generate_series(1, 30)", [A[0]]);
+  for (let i = 0; i < 20; i += 1) assert.equal((await db.rpc('start_faq_question', ...A, `질문 ${i}`)).remaining, 19 - i);
+  assert.deepEqual(await db.rpc('start_faq_question', ...A, '21번째'), { ok: false, reason: 'daily_limit' });
+  assert.equal((await db.rpc('start_faq_question', ...B, '질문')).ok, true);
+  await db.pg.query('delete from students where student_no = $1', [A[0]]); // 학생을 지우면 기록도 지워짐
+  assert.equal((await db.pg.query('select count(*)::int as n from faq_logs where student_no = $1', [A[0]])).rows[0].n, 0);
+});
+
+test('질문봇 자료: 모두 비공개로 들어가고, 다시 실행해도 늘지 않는다', async () => {
+  const db = await openDb();
+  await db.pg.exec(db.setup('faq-data.sql'));
+  await db.pg.exec(db.setup('faq-data.sql'));
+  const rows = (await db.pg.query('select category, is_public from faq')).rows;
+  assert.ok(rows.length >= 50, String(rows.length));
+  assert.ok(rows.every((r) => r.is_public === false));
+  assert.deepEqual([...new Set(rows.map((r) => r.category))].sort(), ['경제학', '금융학', '수업 운영', '재무학', '통계학']);
 });

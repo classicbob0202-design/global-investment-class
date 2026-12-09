@@ -23,7 +23,10 @@ test('홈페이지: 15주 계획, 배점, 강의실 링크가 있다', () => {
 
 test('홈페이지: 저장되지 않던 문의 폼과 다른 교수의 정보가 없다', () => {
   const html = read('index.html');
-  assert.ok(!/tasteContactForm|tasteSuccessNotice|contactForm|<form/.test(html));
+  assert.ok(!/tasteContactForm|tasteSuccessNotice|contactForm/.test(html));
+  // 폼은 연락처의 본인 확인·상담·질문 3개뿐이고, 모두 서버 함수로만 보냄 (action 없음)
+  assert.deepEqual([...html.matchAll(/<form id="([\w-]+)"[^>]*>/g)].map((m) => m[1]), ['desk-login', 'counsel-form', 'faq-form']);
+  for (const m of html.matchAll(/<form[^>]*>/g)) assert.ok(/method="post"/.test(m[0]) && !/action=/.test(m[0]), m[0]);
   assert.ok(html.trimEnd().endsWith('</html>'));
   assert.ok(html.includes('김태완') && html.includes('id="contact"'));
   for (const f of ['index.html', 'classroom.html']) {
@@ -82,4 +85,34 @@ test('강의실: 보안 헤더', () => {
   assert.match(csp, /connect-src 'self' https:\/\/[A-Za-z0-9-]+\.supabase\.co(;|$)/);
   assert.ok(!/unsafe|\*/.test(csp));
   assert.equal(get('Referrer-Policy'), 'no-referrer'); assert.match(get('X-Robots-Tag'), /noindex/);
+});
+
+test('홈페이지 상담: 필수 칸, 화·목 30분 단위 시간, 동의 문구가 있고 교수 전용 칸은 화면 코드에 없다', () => {
+  const html = read('index.html');
+  for (const name of ['studentNo', 'code', 'phone', 'date', 'time', 'message', 'agree', 'question']) assert.match(html, new RegExp(`name="${name}"`), name);
+  const times = [...html.matchAll(/<option>([^<]+)<\/option>/g)].map((m) => m[1]);
+  assert.deepEqual(times, ['14:00', '14:30', '15:00', '15:30', '16:00']);
+  assert.match(html, /화요일·목요일/);
+  assert.match(html, /수집 항목[\s\S]*보관 기간[\s\S]*거부/);
+  assert.match(html, /<textarea id="faq-question" name="question" maxlength="500"/);
+  assert.match(html, /하루 20개[\s\S]*기록[\s\S]*삭제/);
+  assert.ok(!/(src|href)="(https?:)?\/\//.test(html));
+  assert.ok(!/<script(?![^>]*\ssrc=)|\sstyle=|\son\w+=/.test(html), '인라인 코드');
+  for (const m of html.matchAll(/(?:src|href)="((?:web\/)[^"]+)"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', m[1])), m[1]);
+  const js = read('web/desk.js');
+  assert.ok(!/result|high_school|highSchool|grades|innerHTML|outerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|document\.cookie|eval\(/.test(js));
+  assert.match(js, /api\('faq', \{ question: question \}/);
+  assert.match(js, /el\('li', 'faq-a'.*, res\.answer\)\);/);
+  assert.match(js, /\[2, 4\]\.indexOf\(weekday/);
+  const classroom = read('classroom.html') + read('web/classroom.js');
+  assert.ok(!/counsel|faq-/.test(classroom), '강의실에서는 뺐음');
+});
+
+test('홈페이지: 보안 헤더', () => {
+  for (const source of ['/', '/index.html']) {
+    const rule = JSON.parse(read('vercel.json')).headers.find((h) => h.source === source);
+    const csp = rule.headers.find((h) => h.key === 'Content-Security-Policy').value;
+    for (const part of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "form-action 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(part), part);
+    assert.ok(!/unsafe|\*/.test(csp));
+  }
 });

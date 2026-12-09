@@ -54,9 +54,18 @@ async function startFakeSupabase() {
   await pg.exec(CLOSED_QUIZ);
   await pg.exec("select public.add_student('PRACTICE01', '연습 계정', 'PRAC2345')"); // 데모 전용 연습 계정
   await pg.exec(DEMO_CLASS);
+  await pg.exec(setup('faq-data.sql'));
+  await pg.exec('update public.faq set is_public = true'); // 데모에서는 모두 공개
 
   async function handle(req, body) {
     const url = new URL(req.url, ORIGIN);
+    // 가짜 AI: "날씨"가 들어간 질문은 근거 없음, 나머지는 1번 자료를 쓴 것처럼 답합니다.
+    if (url.pathname === '/v1/messages' && req.method === 'POST') {
+      const q = JSON.parse(body.toString()).messages.at(-1).content;
+      const out = /날씨/.test(q) ? { answer: '', refs: [] } : { answer: `[데모 답변] "${q}"에 대한 가짜 답입니다. 실제로는 공개 FAQ를 근거로 AI가 답합니다.`, refs: [1] };
+      return [200, { id: 'msg_demo', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn',
+        content: [{ type: 'text', text: JSON.stringify(out) }], usage: { input_tokens: 0, output_tokens: 0 } }];
+    }
     const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
     if (rpc && req.method === 'POST') {
       const entries = Object.entries(JSON.parse(body.toString()));
@@ -100,7 +109,7 @@ module.exports = { CLOSED_QUIZ, DEMO_CLASS };
 if (require.main === module) startFakeSupabase().then(() => {
   // .env 의 실제 값이 있어도 쓰지 않도록 덮어씁니다.
   Object.assign(process.env, { DATA_BACKEND: 'supabase', SUPABASE_URL: ORIGIN, SUPABASE_SECRET_KEY: 'demo-only',
-    PRACTICE_STUDENT_NO: 'PRACTICE01', PRACTICE_CODE: 'PRAC2345' });
+    PRACTICE_STUDENT_NO: 'PRACTICE01', PRACTICE_CODE: 'PRAC2345', ANTHROPIC_API_KEY: 'demo-only', ANTHROPIC_BASE_URL: ORIGIN });
   require('./dev-server.js');
   console.log('데모 로그인은 setup/sample-data.sql 의 가상 학생을 사용하세요.');
 }).catch((err) => { console.error('데모를 시작하지 못했습니다:', err.message); process.exit(1); });

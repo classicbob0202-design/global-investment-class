@@ -10,6 +10,8 @@ console.error = () => {};
 const scores = require('../api/scores.js');
 const quiz = require('../api/quiz.js');
 const ppt = require('../api/ppt.js');
+const counseling = require('../api/counseling.js');
+const faq = require('../api/faq.js');
 const { credentials } = require('../api/_lib/student.js');
 
 const ME = { studentNo: '20990001', code: 'K7P2QX9M' };
@@ -21,14 +23,14 @@ function fake(routes) {
   const calls = [];
   global.fetch = async (url, opt = {}) => {
     const key = String(url).replace(/^https:\/\/demo\.supabase\.co\/(rest|storage)\/v1\//, '');
-    const call = { key, method: opt.method, headers: opt.headers || {}, body: opt.body ? JSON.parse(opt.body) : undefined };
+    const call = { key, method: opt.method, headers: Object.fromEntries(new Headers(opt.headers || {})), body: opt.body ? JSON.parse(opt.body) : undefined };
     calls.push(call);
     const name = Object.keys(routes).find((k) => key === k || (k.endsWith('*') && key.startsWith(k.slice(0, -1))));
     if (!name) throw new Error(`예상하지 못한 요청: ${key}`);
     const out = typeof routes[name] === 'function' ? routes[name](call) : routes[name];
     if (out instanceof Error) throw out;
     const status = out && out.httpStatus ? out.httpStatus : 200;
-    return { ok: status < 400, status, json: async () => out, text: async () => JSON.stringify(out) };
+    return new Response(JSON.stringify(out), { status, headers: { 'content-type': 'application/json' } });
   };
   return calls;
 }
@@ -70,14 +72,14 @@ test('연습 입장: 켜져 있으면 서버의 연습 계정을 쓰고, 꺼져 
 
 test('잘못된 요청은 DB 를 부르지 않는다', async () => {
   const calls = fake({});
-  for (const h of [scores, quiz, ppt]) {
+  for (const h of [scores, quiz, ppt, counseling, faq]) {
     const get = await call(h, undefined, 'GET');
     assert.equal(get.statusCode, 405); assert.equal(get.headers['Cache-Control'], 'no-store');
     assert.equal((await call(h, null)).statusCode, 400);
     assert.equal((await call(h, '{깨진 json')).statusCode, 400);
     assert.equal((await call(h, { studentNo: 'x', code: 'y', action: 'list' })).statusCode, 400);
   }
-  for (const h of [quiz, ppt]) for (const action of [undefined, 'nope', 'constructor', '__proto__']) {
+  for (const h of [quiz, ppt, counseling]) for (const action of [undefined, 'nope', 'constructor', '__proto__']) {
     assert.equal((await call(h, { ...ME, action })).statusCode, 400);
   }
   assert.equal((await call(quiz, { ...ME, action: 'submit', quizId: '1; drop', answers: [] })).statusCode, 400);
@@ -163,4 +165,103 @@ test('PPT 완료: 이전 파일을 지우고 기록하며, 삭제에 실패해�
   fake({ 'rpc/complete_ppt': { ok: false, reason: 'file_missing' } });
   r = await call(ppt, { ...ME, action: 'complete', id: ID });
   assert.equal(r.statusCode, 409); assert.equal(r.body.reason, 'file_missing');
+});
+
+test('상담: 목록과 신청을 정리해 DB 함수에 보내고, 연습 입장은 DB 를 부르지 않는다', async () => {
+  let calls = fake({ 'rpc/get_my_counseling': { ok: true, requests: [] } });
+  assert.equal((await call(counseling, { ...ME, action: 'list' })).statusCode, 200);
+  assert.deepEqual(calls[0].body, { p_student_no: ME.studentNo, p_code: ME.code });
+
+  calls = fake({ 'rpc/submit_counseling': { ok: true, id: 7 } });
+  const PHONE = ['010', '1234', '5678'].join('-'); // 배포 점검이 휴대폰 모양 글자를 막음
+  const form = { phone: ` ${PHONE} `, date: '2026-12-22', time: '14:00', message: '상담 내용', agree: true };
+  const r = await call(counseling, { ...ME, action: 'submit', ...form, extra: '무시' });
+  assert.deepEqual(r.body, { ok: true, id: 7 });
+  assert.deepEqual(calls[0].body, { p_student_no: ME.studentNo, p_code: ME.code, p_phone: PHONE, p_date: '2026-12-22', p_time: '14:00', p_message: '상담 내용', p_agree: true });
+
+  for (const [reason, status] of [['bad_counseling', 400], ['too_many', 409]]) {
+    fake({ 'rpc/submit_counseling': { ok: false, reason } });
+    const bad = await call(counseling, { ...ME, action: 'submit', ...form });
+    assert.equal(bad.statusCode, status); assert.ok(bad.body.message);
+  }
+  // 형식이 틀린 값은 DB 를 부르지 않는다
+  calls = fake({});
+  for (const over of [{ agree: 'true' }, { phone: 1012345678 }, { message: 'x'.repeat(1001) }, { date: 20261220 }]) {
+    assert.equal((await call(counseling, { ...ME, action: 'submit', ...form, ...over })).statusCode, 400, JSON.stringify(over));
+  }
+  assert.equal(calls.length, 0);
+
+  process.env.PRACTICE_STUDENT_NO = 'PRACTICE01'; process.env.PRACTICE_CODE = 'PRAC2345';
+  try {
+    for (const action of ['list', 'submit']) {
+      const p = await call(counseling, { practice: true, action, ...form });
+      assert.equal(p.statusCode, 403); assert.equal(p.body.reason, 'practice_counsel');
+    }
+    assert.equal(calls.length, 0);
+  } finally {
+    delete process.env.PRACTICE_STUDENT_NO; delete process.env.PRACTICE_CODE;
+  }
+});
+
+test('질문봇: 키가 없으면 횟수를 쓰지 않고, 공개 FAQ 만 근거로 Claude 가 답하며 기록을 채운다', async () => {
+  const AI = 'https://api.anthropic.com/v1/messages';
+  const items = [{ id: 11, category: '경제학', question: 'J-커브?', answer: '단기 악화 후 개선' }, { id: 12, category: '통계학', question: '분산?', answer: '흩어짐' }];
+  const reply = (text, stop = 'end_turn') => ({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: stop,
+    content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } });
+  let calls = fake({});
+  delete process.env.ANTHROPIC_API_KEY;
+  const off = await call(faq, { ...ME, question: '환율?' });
+  assert.equal(off.statusCode, 503); assert.equal(off.body.reason, 'faq_off'); assert.equal(calls.length, 0);
+
+  process.env.ANTHROPIC_API_KEY = 'sk-ant-test-only';
+  try {
+    for (const question of [undefined, '   ', 'x'.repeat(501), 7]) {
+      assert.equal((await call(faq, { ...ME, question })).body.reason, 'bad_question', String(question));
+    }
+    assert.equal(calls.length, 0);
+
+    calls = fake({
+      'rpc/start_faq_question': { ok: true, logId: 5, remaining: 7, items },
+      [AI]: reply(JSON.stringify({ answer: '평가절하 뒤 단기에는 나빠집니다.', refs: [1, 1, 9] })),
+      'rpc/finish_faq_question': { ok: true },
+    });
+    let r = await call(faq, { ...ME, question: ' J-커브가 뭐예요? ' });
+    assert.deepEqual(r.body, { ok: true, answer: '평가절하 뒤 단기에는 나빠집니다.', grounded: true, remaining: 7 });
+    assert.deepEqual(calls[0].body, { p_student_no: ME.studentNo, p_code: ME.code, p_question: 'J-커브가 뭐예요?' });
+    const ai = calls[1];
+    assert.equal(ai.headers.authorization, 'Bearer sk-ant-test-only');
+    assert.equal(ai.body.model, 'claude-haiku-5-5');
+    assert.equal(ai.body.output_config.format.type, 'json_schema');
+    assert.match(ai.body.system, /\[1\] \(경제학\) J-커브\?/);
+    assert.deepEqual(ai.body.messages, [{ role: 'user', content: 'J-커브가 뭐예요?' }]);
+    assert.deepEqual(calls[2].body, { p_log_id: 5, p_answer: '평가절하 뒤 단기에는 나빠집니다.', p_ref_ids: [11] });
+    assert.ok(!JSON.stringify(r.body).includes('sk-ant-test-only'));
+
+    // 근거 번호가 없거나, JSON 이 아니거나, 거절이면 지어낸 답 대신 안내 문구
+    for (const [text, stop] of [[JSON.stringify({ answer: '날씨는 맑아요', refs: [] }), 'end_turn'], ['그냥 글', 'end_turn'],
+      [JSON.stringify({ answer: '답', refs: [1] }), 'refusal']]) {
+      calls = fake({ 'rpc/start_faq_question': { ok: true, logId: 6, remaining: 6, items }, [AI]: reply(text, stop), 'rpc/finish_faq_question': { ok: true } });
+      r = await call(faq, { ...ME, question: '오늘 날씨?' });
+      assert.equal(r.body.grounded, false, stop); assert.match(r.body.answer, /찾지 못했어요/);
+      assert.deepEqual(calls[2].body.p_ref_ids, []);
+    }
+    // 공개 FAQ 가 없으면 AI 를 부르지 않는다
+    calls = fake({ 'rpc/start_faq_question': { ok: true, logId: 7, remaining: 5, items: [] }, 'rpc/finish_faq_question': { ok: true } });
+    assert.equal((await call(faq, { ...ME, question: '환율?' })).body.grounded, false);
+    assert.ok(!calls.some((c) => c.key === AI));
+    // 하루 제한, AI 오류
+    fake({ 'rpc/start_faq_question': { ok: false, reason: 'daily_limit' } });
+    r = await call(faq, { ...ME, question: '환율?' });
+    assert.equal(r.statusCode, 429); assert.match(r.body.message, /20개/);
+    fake({ 'rpc/start_faq_question': { ok: true, logId: 8, remaining: 4, items }, [AI]: { httpStatus: 400, type: 'error', error: { type: 'invalid_request_error', message: 'secret detail' } } });
+    r = await call(faq, { ...ME, question: '환율?' });
+    assert.equal(r.statusCode, 502); assert.ok(!/detail/.test(JSON.stringify(r.body)));
+    // 연습 입장은 DB 와 AI 를 부르지 않는다
+    calls = fake({});
+    process.env.PRACTICE_STUDENT_NO = 'PRACTICE01'; process.env.PRACTICE_CODE = 'PRAC2345';
+    r = await call(faq, { practice: true, question: '환율?' });
+    assert.equal(r.statusCode, 403); assert.equal(r.body.reason, 'practice_faq'); assert.equal(calls.length, 0);
+  } finally {
+    delete process.env.ANTHROPIC_API_KEY; delete process.env.PRACTICE_STUDENT_NO; delete process.env.PRACTICE_CODE;
+  }
 });

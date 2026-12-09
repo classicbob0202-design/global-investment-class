@@ -1,11 +1,11 @@
 -- 글로벌 투자 경영론 강의실 (Supabase)
--- 표 8개, 함수, 권한, PPT 비공개 버킷을 만듭니다. 다시 실행해도 기존 데이터는 지워지지 않습니다.
+-- 표 11개, 함수, 권한, PPT 비공개 버킷을 만듭니다. 다시 실행해도 기존 데이터는 지워지지 않습니다.
 --
 -- 보안 구조
 -- - 모든 표에 RLS 를 켜고 정책을 만들지 않습니다. 공개 키로는 아무것도 읽거나 쓸 수 없습니다.
 --   서버 키(service_role)도 표에 직접 접근하지 못하고, 아래 "서버용 함수"만 실행할 수 있습니다.
 -- - 학생용 함수는 모두 첫 단계에서 학번 + 확인코드를 다시 확인합니다.
--- - 교수는 Supabase 표 편집기(Table Editor)에서 scores, quizzes, quiz_questions, course_settings 를 고칩니다.
+-- - 교수는 Supabase 표 편집기(Table Editor)에서 scores, quizzes, quiz_questions, course_settings, counseling_requests, faq 를 고칩니다.
 
 create extension if not exists pgcrypto with schema extensions;
 create schema if not exists private;
@@ -99,6 +99,47 @@ create table if not exists public.course_settings (
 );
 insert into public.course_settings (id) values (true) on conflict do nothing;
 
+-- 상담 신청. 학생은 홈페이지 연락처에서 학번·확인코드로 본인 확인 후 휴대폰·희망 날짜·시간·내용만 쓰고, 이름은 students 표의 것을 씁니다.
+-- 면담 시간(화·목 14:00~16:30)에 맞춰 화·목요일, 14:00~16:00 사이 30분 단위로만 받습니다.
+-- result, high_school, grades 는 교수만 적고 보는 칸입니다. 학생용 함수는 이 칸과 휴대폰 번호를 돌려주지 않습니다.
+create table if not exists public.counseling_requests (
+  id bigint generated always as identity primary key,
+  student_no text not null references public.students (student_no) on update cascade on delete cascade,
+  phone text not null check (phone ~ '^01[016789]-[0-9]{3,4}-[0-9]{4}$'),
+  preferred_date date not null,
+  preferred_time text not null check (preferred_time in ('14:00', '14:30', '15:00', '15:30', '16:00')),
+  message text not null check (length(btrim(message)) between 1 and 1000),
+  agreed_at timestamptz not null,
+  status text not null default '신청' check (status in ('신청', '확정', '완료', '취소')),
+  result text,
+  high_school text,
+  grades text,
+  created_at timestamptz not null default now()
+);
+create index if not exists counseling_requests_student_idx on public.counseling_requests (student_no);
+
+-- FAQ 질문봇의 근거 자료. 교수가 확인한 행만 is_public 을 켭니다 (기본은 꺼짐).
+create table if not exists public.faq (
+  id bigint generated always as identity primary key,
+  question text not null check (length(btrim(question)) between 1 and 300),
+  answer text not null check (length(btrim(answer)) between 1 and 2000),
+  category text not null check (category in ('경제학', '재무학', '금융학', '통계학', '수업 운영')),
+  source text,
+  is_public boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- 질문봇 기록: 하루 질문 수를 세고, 교수가 틀린 답을 찾아 FAQ 를 고치는 데 씁니다.
+create table if not exists public.faq_logs (
+  id bigint generated always as identity primary key,
+  student_no text not null references public.students (student_no) on update cascade on delete cascade,
+  question text not null,
+  answer text,
+  ref_ids bigint[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists faq_logs_student_idx on public.faq_logs (student_no, created_at);
+
 -- 표 편집기에서 보이는 한글 설명
 comment on table public.students is '학생 (직접 고치지 말고 add_student 함수나 tools/issue-codes.js 사용)';
 comment on table public.scores is '점수: 각 100점 만점. 빈칸 = 미입력, 0 = 0점';
@@ -120,6 +161,23 @@ comment on table public.quiz_submissions is '퀴즈 제출 (자동 저장, 고�
 comment on table public.quiz_answers is '퀴즈 답안 (자동 저장, 고치지 않음)';
 comment on table public.ppt_submissions is 'PPT 제출 기록. status: uploaded=채점 대상, replaced=교체됨, pending=미완료';
 comment on table public.course_settings is 'PPT 접수 기간';
+comment on table public.counseling_requests is '상담 신청. 학생이 홈페이지에서 신청하고, 교수가 상태와 교수 전용 칸을 적습니다';
+comment on column public.counseling_requests.phone is '휴대폰 (학생 입력)';
+comment on column public.counseling_requests.preferred_date is '희망 날짜 (학생 입력)';
+comment on column public.counseling_requests.preferred_time is '희망 시간 (학생 입력)';
+comment on column public.counseling_requests.message is '상담하고 싶은 내용 (학생 입력)';
+comment on column public.counseling_requests.agreed_at is '개인정보 수집·이용 동의 시각';
+comment on column public.counseling_requests.status is '신청 / 확정 / 완료 / 취소 (학생에게 보임)';
+comment on column public.counseling_requests.result is '상담 결과 (교수만)';
+comment on column public.counseling_requests.high_school is '출신 고교 (교수만)';
+comment on column public.counseling_requests.grades is '성적 메모 (교수만)';
+comment on table public.faq is 'FAQ 질문봇 자료. 확인한 행만 is_public 을 켜세요 (켜진 행만 답의 근거가 됨)';
+comment on column public.faq.question is '질문';
+comment on column public.faq.answer is '답변';
+comment on column public.faq.category is '경제학 / 재무학 / 금융학 / 통계학 / 수업 운영';
+comment on column public.faq.source is '출처·참고 (학생에게 보이지 않음)';
+comment on column public.faq.is_public is '공개 (켜면 질문봇이 사용)';
+comment on table public.faq_logs is '질문봇 기록 (자동 저장). ref_ids = 답에 쓴 faq 번호, 비어 있으면 답을 못 찾은 질문';
 
 alter table public.students enable row level security;
 alter table public.scores enable row level security;
@@ -129,9 +187,13 @@ alter table public.quiz_submissions enable row level security;
 alter table public.quiz_answers enable row level security;
 alter table public.ppt_submissions enable row level security;
 alter table public.course_settings enable row level security;
+alter table public.counseling_requests enable row level security;
+alter table public.faq enable row level security;
+alter table public.faq_logs enable row level security;
 
 revoke all on table public.students, public.scores, public.quizzes, public.quiz_questions, public.quiz_submissions,
-  public.quiz_answers, public.ppt_submissions, public.course_settings
+  public.quiz_answers, public.ppt_submissions, public.course_settings, public.counseling_requests,
+  public.faq, public.faq_logs
   from public, anon, authenticated, service_role;
 
 -- ---------- 내부 함수 (외부에서 호출할 수 없음) ----------
@@ -612,6 +674,142 @@ begin
 end;
 $$;
 
+-- ---------- 서버용 함수: 상담 신청 ----------
+-- 처리 전(신청) 상태는 한 학생당 3개까지. 날짜는 한국 날짜로 오늘부터 60일 안의 화·목요일.
+create or replace function public.submit_counseling(p_student_no text, p_code text, p_phone text, p_date text,
+  p_time text, p_message text, p_agree boolean)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_digits text := regexp_replace(coalesce(p_phone, ''), '[\s-]', '', 'g');
+  v_date date;
+  v_id bigint;
+begin
+  if private.verify_student(p_student_no, p_code) is null then
+    return jsonb_build_object('ok', false, 'reason', 'auth');
+  end if;
+
+  if coalesce(p_date, '') ~ '^\d{4}-\d{2}-\d{2}$' then
+    begin
+      v_date := p_date::date;
+    exception when others then
+      v_date := null;
+    end;
+  end if;
+  if v_digits !~ '^01[016789][0-9]{7,8}$'
+     or v_date is null or v_date < v_today or v_date > v_today + 60 or extract(isodow from v_date) not in (2, 4)
+     or p_time is null or p_time not in ('14:00', '14:30', '15:00', '15:30', '16:00')
+     or length(btrim(coalesce(p_message, ''))) not between 1 and 1000
+     or p_agree is not true then
+    return jsonb_build_object('ok', false, 'reason', 'bad_counseling');
+  end if;
+
+  -- 같은 학생의 신청을 한 줄로 세워, 동시에 여러 번 눌러도 3개를 넘지 않게 합니다.
+  perform 1 from public.students s where s.student_no = p_student_no for update;
+  if (select count(*) from public.counseling_requests c where c.student_no = p_student_no and c.status = '신청') >= 3 then
+    return jsonb_build_object('ok', false, 'reason', 'too_many');
+  end if;
+
+  insert into public.counseling_requests (student_no, phone, preferred_date, preferred_time, message, agreed_at)
+  values (p_student_no,
+          regexp_replace(v_digits, '^(01[016789])([0-9]{3,4})([0-9]{4})$', '\1-\2-\3'),
+          v_date, p_time, btrim(p_message), now())
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
+-- 본인 신청만, 학생이 쓴 칸과 상태만 돌려줍니다 (휴대폰과 교수 전용 칸은 보내지 않음).
+create or replace function public.get_my_counseling(p_student_no text, p_code text)
+returns jsonb
+language plpgsql stable security definer
+set search_path = ''
+as $$
+declare
+  v_name text := private.verify_student(p_student_no, p_code);
+begin
+  if v_name is null then
+    return jsonb_build_object('ok', false, 'reason', 'auth');
+  end if;
+  return jsonb_build_object('ok', true,
+    'student', jsonb_build_object('studentNo', p_student_no, 'name', v_name),
+    'requests', coalesce((
+      select jsonb_agg(jsonb_build_object('id', c.id, 'date', c.preferred_date, 'time', c.preferred_time,
+                                          'message', c.message, 'status', c.status, 'createdAt', c.created_at)
+                       order by c.created_at desc, c.id desc)
+      from public.counseling_requests c where c.student_no = p_student_no), '[]'::jsonb));
+end;
+$$;
+
+-- 교수용 상담 목록 (보기 전용). 고칠 때는 counseling_requests 표에서 고칩니다.
+create or replace view public.counseling_list
+with (security_invoker = true)
+as
+select c.id as "번호", c.student_no as "학번", s.name as "이름", c.phone as "휴대폰",
+       c.preferred_date as "희망날짜", c.preferred_time as "희망시간", c.message as "상담내용", c.status as "상태",
+       c.result as "상담결과", c.high_school as "출신고교", c.grades as "성적", c.created_at as "신청시각"
+from public.counseling_requests c
+join public.students s on s.student_no = c.student_no
+order by c.preferred_date, c.preferred_time, c.id;
+comment on view public.counseling_list is '교수용 상담 목록 (보기 전용). 고칠 때는 counseling_requests 표에서';
+revoke all on table public.counseling_list from public, anon, authenticated, service_role;
+
+-- ---------- 서버용 함수: FAQ 질문봇 ----------
+-- 본인 확인 → 하루(한국 날짜) 20개 제한 → 기록을 먼저 남기고 공개 FAQ 를 돌려줍니다.
+-- 기록을 AI 호출 전에 남기므로, AI 가 실패해도 횟수에 들어갑니다 (비용 보호).
+create or replace function public.start_faq_question(p_student_no text, p_code text, p_question text)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_limit constant int := 20;
+  v_today timestamptz := ((now() at time zone 'Asia/Seoul')::date)::timestamp at time zone 'Asia/Seoul';
+  v_used int;
+  v_id bigint;
+begin
+  if private.verify_student(p_student_no, p_code) is null then
+    return jsonb_build_object('ok', false, 'reason', 'auth');
+  end if;
+  if length(btrim(coalesce(p_question, ''))) not between 1 and 500 then
+    return jsonb_build_object('ok', false, 'reason', 'bad_request');
+  end if;
+
+  -- 같은 학생의 질문을 한 줄로 세워, 동시에 여러 번 보내도 제한을 넘지 않게 합니다.
+  perform 1 from public.students s where s.student_no = p_student_no for update;
+  select count(*) into v_used from public.faq_logs l where l.student_no = p_student_no and l.created_at >= v_today;
+  if v_used >= v_limit then
+    return jsonb_build_object('ok', false, 'reason', 'daily_limit');
+  end if;
+
+  insert into public.faq_logs (student_no, question) values (p_student_no, btrim(p_question)) returning id into v_id;
+  return jsonb_build_object('ok', true, 'logId', v_id, 'remaining', v_limit - v_used - 1,
+    'items', coalesce((
+      select jsonb_agg(jsonb_build_object('id', f.id, 'category', f.category, 'question', f.question, 'answer', f.answer) order by f.id)
+      from public.faq f where f.is_public), '[]'::jsonb));
+end;
+$$;
+
+-- AI 답을 기록에 채웁니다. 한 번만 채울 수 있습니다. p_ref_ids: 답에 쓴 faq 번호 JSON 배열.
+create or replace function public.finish_faq_question(p_log_id bigint, p_answer text, p_ref_ids jsonb)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  update public.faq_logs l
+  set answer = left(p_answer, 4000),
+      ref_ids = coalesce((select array_agg(distinct (e #>> '{}')::bigint) from jsonb_array_elements(
+                  case when jsonb_typeof(p_ref_ids) = 'array' then p_ref_ids else '[]'::jsonb end) e
+                  where jsonb_typeof(e) = 'number' and (e #>> '{}') ~ '^[0-9]{1,15}$'), '{}')
+  where l.id = p_log_id and l.answer is null;
+  return jsonb_build_object('ok', found);
+end;
+$$;
+
 -- ---------- 서버용 함수: 학생 등록 ----------
 -- 예: select public.add_student('20990001', '가상학생', 'ABCD2345');
 -- 이미 있는 학생은 건너뜁니다. 코드를 다시 발급할 때만 마지막에 true 를 넣습니다. 점수는 항상 유지됩니다.
@@ -740,6 +938,10 @@ revoke all on all functions in schema private from public, anon, authenticated, 
 
 revoke all on function
   public.get_my_scores(text, text),
+  public.submit_counseling(text, text, text, text, text, text, boolean),
+  public.get_my_counseling(text, text),
+  public.start_faq_question(text, text, text),
+  public.finish_faq_question(bigint, text, jsonb),
   public.import_scores(jsonb, text, boolean),
   public.get_my_quizzes(text, text),
   public.submit_quiz(text, text, bigint, jsonb),
@@ -752,6 +954,10 @@ revoke all on function
 
 grant execute on function
   public.get_my_scores(text, text),
+  public.submit_counseling(text, text, text, text, text, text, boolean),
+  public.get_my_counseling(text, text),
+  public.start_faq_question(text, text, text),
+  public.finish_faq_question(bigint, text, jsonb),
   public.import_scores(jsonb, text, boolean),
   public.get_my_quizzes(text, text),
   public.submit_quiz(text, text, bigint, jsonb),
